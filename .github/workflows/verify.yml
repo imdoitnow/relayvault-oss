@@ -1,0 +1,36 @@
+name: Verify RelayVault
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      RELAY_BROWSER_CHANNEL: chrome
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: node scripts/check-history.mjs
+      - run: npm audit --omit=dev --audit-level=high
+      - run: bash scripts/verify-install.sh
+      - name: Check source distribution
+        run: |
+          out=$(mktemp -d)
+          bash scripts/package-source.sh "$out"
+          cd "$out"
+          sha256sum -c *.sha256
+          tar -xzf *.tar.gz
+          cd relayvault-*/
+          bash scripts/install.sh
+          node --test client-origin.test.js

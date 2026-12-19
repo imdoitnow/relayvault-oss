@@ -1,0 +1,30 @@
+[Unit]
+Description=RelayVault loopback web server
+After=network.target
+
+[Service]
+Type=simple
+User=relayvault
+Group=relayvault
+WorkingDirectory=/opt/relayvault
+ExecStart=/usr/bin/node /opt/relayvault/scripts/server.mjs start
+Environment=RELAY_SERVER_DIR=/var/lib/relayvault/server
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/relayvault/server
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+LimitCORE=0
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

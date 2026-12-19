@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><title>RelayVault · 로그인 승인</title>
+  <style>
+    body {
+      font:
+        15px/1.65 system-ui,
+        sans-serif;
+      color: #11314b;
+      padding: 20px;
+      margin: 0;
+      background: #f4f8fb;
+    }
+    strong {
+      color: #007461;
+    }
+    h1 {
+      font-size: 21px;
+      margin: 8px 0;
+    }
+    output {
+      display: block;
+      background: white;
+      border: 1px solid #cbdde6;
+      padding: 12px;
+      border-radius: 10px;
+      font: bold 21px monospace;
+      text-align: center;
+    }
+    p {
+      overflow-wrap: anywhere;
+    }
+    button {
+      padding: 12px;
+      width: 100%;
+      font: inherit;
+      background: #123654;
+      color: white;
+      border: 0;
+      border-radius: 10px;
+    }
+    #register {
+      background: #006c5f;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+  </style>
+  <strong>RelayVault</strong>
+  <h1>이 탭에 로그인</h1>
+  <p id="site"></p>
+  <output id="code" hidden></output>
+  <p id="status" role="status">로그인 양식을 확인하고 있습니다.</p>
+  <button id="submit" disabled>승인 확인 후 로그인</button>
+  <p>
+    <button id="register" disabled>이 사이트 계정 추가</button> 주소만 관리
+    화면으로 전달합니다. 아이디와 비밀번호는 직접 입력하세요.
+  </p>
+  <script src="login.js" type="module"></script>
+</html>

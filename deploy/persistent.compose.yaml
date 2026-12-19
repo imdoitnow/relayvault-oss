@@ -1,0 +1,35 @@
+services:
+  web:
+    image: node:24-bookworm-slim
+    user: "${VAULT_UID:?}:${VAULT_GID:?}"
+    working_dir: /app
+    command: ["node", "persistent.js"]
+    environment:
+      VAULT_URL: https://${VAULT_HOST:?}/
+    volumes:
+      - ./app:/app:ro
+      - ./auth:/auth
+      - ./data:/data
+      - ./keys:/keys:ro
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=16m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 256m
+    networks: [proxy]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${PROXY_NETWORK:?}
+      - traefik.http.routers.relayvault-pilot.rule=Host(`${VAULT_HOST:?}`)
+      - traefik.http.routers.relayvault-pilot.priority=200
+      - traefik.http.routers.relayvault-pilot.entrypoints=websecure
+      - traefik.http.routers.relayvault-pilot.tls=true
+      - traefik.http.routers.relayvault-pilot.tls.certresolver=letsencrypt
+      - traefik.http.routers.relayvault-pilot.middlewares=relayvault-pilot-clean
+      - traefik.http.middlewares.relayvault-pilot-clean.headers.customrequestheaders.Cookie=
+      - traefik.http.services.relayvault-pilot.loadbalancer.server.port=4317
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:?}

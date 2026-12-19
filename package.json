@@ -1,0 +1,23 @@
+{
+  "name": "relayvault-local",
+  "version": "0.1.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@inquirer/prompts": "^8.8.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "ipaddr.js": "^2.2.0",
+    "playwright": "^1.66.1",
+    "zod": "^4.6.7"
+  },
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  }
+}

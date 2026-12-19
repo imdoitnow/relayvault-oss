@@ -1,0 +1,31 @@
+[Unit]
+Description=RelayVault approved login request broker
+After=network.target
+
+[Service]
+User=relayvault-qa
+Group=relayvault-qa
+WorkingDirectory=/srv/relayvault-pilot/app
+Environment=RELAY_SCOPE=qa
+Environment=RELAY_HOME=/srv/relayvault-pilot/data
+Environment=RELAY_KEY_DIR=/srv/relayvault-pilot/keys
+RestrictAddressFamilies=AF_UNIX
+Environment=HOME=/var/lib/relayvault-qa
+StateDirectory=relayvault-qa
+StateDirectoryMode=0700
+UMask=0077
+ExecStartPre=/usr/bin/rm -f /srv/relayvault-pilot/ipc/read.sock /srv/relayvault-pilot/data/scopes/qa/owner.sock
+ExecStart=/srv/relayvault-pilot/node broker.js /srv/relayvault-pilot/ipc/read.sock --web-qa
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/srv/relayvault-pilot/data/scopes/qa /srv/relayvault-pilot/ipc
+InaccessiblePaths=/srv/relayvault-pilot/auth /srv/relayvault-pilot/keys/work.key /srv/relayvault-pilot/keys/personal.key /srv/relayvault-pilot/data/scopes/work /srv/relayvault-pilot/data/scopes/personal
+CapabilityBoundingSet=
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target
