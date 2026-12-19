@@ -4,6 +4,7 @@ chcp 65001 >nul
 cd /d "%~dp0" || exit /b 1
 where node.exe >nul 2>&1 || goto node
 node -e "if(Number(process.versions.node.split('.')[0])!==24)process.exit(1)" || goto node
+if /i "%~1"=="update" goto update
 if /i "%~1"=="disconnect" goto disconnect
 if /i "%~1"=="status" goto status
 echo RelayVault - Windows Codex
@@ -19,6 +20,9 @@ call npm.cmd install --prefix "%LOCALAPPDATA%\RelayVault\tools" --ignore-scripts
 echo [3/3] Authorizing and registering MCP...
 node scripts\windows.mjs setup || goto failed
 echo Restart Codex and open a new chat.
+goto done
+:update
+node scripts\windows.mjs update "%~2" || goto failed
 goto done
 :status
 node scripts\windows.mjs status || goto failed

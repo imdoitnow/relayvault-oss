@@ -157,7 +157,7 @@ async function workerCommand({ op, account, selected, request }) {
   );
 }
 
-async function main(action) {
+export async function main(action) {
   if (process.platform !== "win32" || !isAbsolute(process.env.LOCALAPPDATA))
     throw Error();
   if (action === "worker") return serveWorker(workerCommand);
@@ -261,8 +261,15 @@ async function main(action) {
   if (action === "setup") codex("register");
   console.log("RelayVault 연결 확인 · 허용된 계정 " + accounts.length + "개");
 }
+async function boot(action) {
+  if (process.platform === "win32" && ["serve", "update"].includes(action)) {
+    const { run } = await import("./windows-update.mjs");
+    return run(action, main);
+  }
+  return main(action);
+}
 if (import.meta.main)
-  main(process.argv[2]).catch(() => {
+  boot(process.argv[2]).catch(() => {
     console.error(
       "RelayVault 연결 실패. Windows 사용자, Codex CLI, 기기 승인 상태와 기존 MCP 이름을 확인하세요.",
     );
