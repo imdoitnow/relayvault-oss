@@ -154,7 +154,10 @@ async function api(action, data = {}, archive = false) {
     throw Error(
       "폴더 변경을 완료하지 못했습니다. 저장소 상태와 폴더 목록을 다시 확인하세요.",
     );
-  if (action === "issueService" && response.status === 409)
+  if (
+    ["issueService", "revokeRunner"].includes(action) &&
+    response.status === 409
+  )
     throw Object.assign(
       Error("권한 대상이 변경되었습니다. 계정 관리로 돌아가 다시 확인하세요."),
       { stale: true },
@@ -1416,6 +1419,7 @@ function clearRunner() {
   clientRequest++;
   $("#client-panel").hidden = true;
   $("#client-list").replaceChildren();
+  $("#client-filter").value = "all";
   $("#client-summary").textContent = "";
   $("#client-refresh").disabled = false;
   serviceEvents = [];
@@ -1449,21 +1453,59 @@ $("#runner-close").onclick = () => {
   clearRunner();
   $("#automation").focus();
 };
+function filterClients() {
+  const filter = $("#client-filter").value;
+  let count = 0;
+  for (const row of $("#client-list").children) {
+    row.hidden = filter !== "all" && !row.classList.contains(filter);
+    if (!row.hidden) count++;
+  }
+  const counter = $("#client-count");
+  if (counter) counter.textContent = "표시 " + count + "개";
+}
+$("#client-filter").onchange = filterClients;
 function renderClients(rows) {
   const list = $("#client-list");
   list.replaceChildren();
   const reported = rows.filter((s) => s.client).length;
   $("#client-summary").textContent =
-    `서비스 계정 ${rows.length}개 · 기기 보고 ${reported}개 · 조회 ${formatTime(Date.now())}`;
+    `서비스 계정 ${rows.length}개 · 기기 보고 ${reported}개 · 조회 ${formatTime(Date.now())} · `;
+  const count = element("span", "");
+  count.id = "client-count";
+  $("#client-summary").append(count);
   const modes = { auto: "자동", notify: "알림만", manual: "수동" };
   for (const s of rows) {
     const c = s.client;
     const item = element("article", "");
     const name = element("div", "");
+    const expired = s.expired ?? s.until <= Date.now();
+    const scope = s.all
+      ? "전체 공개"
+      : s.folders.length
+        ? "폴더 상속"
+        : "개별 지정";
+    if (!c) item.classList.add("unreported");
+    if (expired) item.classList.add("expired");
     name.append(
       element("strong", s.label),
-      element("small", s.until <= Date.now() ? "권한 만료" : "권한 유효"),
+      element("small", (expired ? "토큰 만료" : "토큰 유효") + " · " + scope),
     );
+    const access = element("div", "");
+    if (expired) {
+      access.textContent = "접근 불가";
+    } else if (!Array.isArray(s.aliases)) {
+      access.textContent = "권한 정보 없음";
+    } else if (!s.aliases.length) {
+      item.classList.add("empty");
+      access.textContent = "허용 계정 없음";
+    } else {
+      const details = element("details", "");
+      details.append(
+        element("summary", "허용 계정 " + s.aliases.length + "개"),
+      );
+      for (const alias of s.aliases) details.append(element("small", alias));
+      access.append(details);
+    }
     const client = element("div", "");
     client.append(
       element(
@@ -1493,20 +1535,26 @@ function renderClients(rows) {
       ),
       element("small", c?.mode ? "업데이트 · " + modes[c.mode] : "정책 미보고"),
     );
-    if (flags.length) update.className = "client-attention";
-    item.append(name, client, update);
+    if (flags.length) {
+      item.classList.add("attention");
+      update.className = "client-attention";
+    }
+    item.append(name, access, client, update);
     list.append(item);
   }
+  filterClients();
 }
 $("#client-refresh").onclick = async () => {
   const id = ++clientRequest;
   $("#client-refresh").disabled = true;
   try {
-    const rows = await api("serviceList", { scope: "qa" });
+    const rows = await api("serviceList", { scope: "qa", includeAccess: true });
     if (id === clientRequest) renderClients(rows);
   } catch {
-    if (id === clientRequest)
+    if (id === clientRequest) {
+      $("#client-list").replaceChildren();
       $("#client-summary").textContent = "기기 정보를 갱신하지 못했습니다.";
+    }
   } finally {
     if (id === clientRequest) $("#client-refresh").disabled = false;
   }
@@ -1600,10 +1648,52 @@ function renderRunners() {
       g.service ? "서비스 계정 폐기" : "토큰 폐기",
     );
     button.className = "danger";
-    button.onclick = async () => {
-      button.disabled = true;
+    const panel = element("div", "");
+    panel.className = "revoke-check";
+    panel.hidden = true;
+    const cancel = element("button", "취소");
+    const confirm = element("button", "폐기 확정");
+    confirm.className = "danger";
+    const feedback = element("p", "");
+    feedback.setAttribute("role", "alert");
+    panel.append(
+      element("strong", g.label),
+      element(
+        "p",
+        g.service
+          ? "이 서비스 계정의 토큰을 공유하는 모든 기기에서 볼트 접근이 중단됩니다. 기존 사이트 로그인은 유지됩니다."
+          : "이 토큰의 볼트 접근 권한이 모두 사라집니다. 기존 사이트 로그인은 유지됩니다.",
+      ),
+      cancel,
+      confirm,
+      feedback,
+    );
+    button.onclick = () => {
+      if (runnerBusy) return;
+      for (const other of list.querySelectorAll(".revoke-check"))
+        other.hidden = true;
+      panel.hidden = false;
+      cancel.focus();
+    };
+    cancel.onclick = () => {
+      panel.hidden = true;
+      button.focus();
+    };
+    confirm.onclick = async () => {
+      if (runnerBusy || panel.hidden) return;
+      const session = token;
+      runnerBusy =
+        confirm.disabled =
+        cancel.disabled =
+        $("#runner-close").disabled =
+          true;
       try {
-        await api("revokeRunner", { scope: "qa", id });
+        await api("revokeRunner", {
+          scope: "qa",
+          id,
+          generation: g.service?.generation,
+        });
+        if (token !== session) return;
         $("#runner-token").value = "";
         $("#runner-result").hidden = true;
         if (editingService?.id === id) {
@@ -1614,21 +1704,26 @@ function renderRunners() {
         await reloadServices();
         await refresh();
         renderRunners();
-      } catch {
-        runnerError.textContent =
-          "폐기 결과를 확인할 수 없습니다. 다시 열어 확인하세요.";
+      } catch (error) {
+        feedback.textContent = error.stale
+          ? error.message
+          : "폐기 결과를 확인할 수 없습니다. 다시 열어 확인하세요.";
       } finally {
-        button.disabled = false;
+        runnerBusy = cancel.disabled = $("#runner-close").disabled = false;
       }
     };
     list.append(
       element("strong", g.label),
       element("p", g.items.join(" / ") || "활성 권한 없음"),
       button,
+      panel,
     );
     if (g.service) {
       const edit = element("button", "권한 변경 · 토큰 교체");
       edit.onclick = () => {
+        if (runnerBusy) return;
+        for (const other of list.querySelectorAll(".revoke-check"))
+          other.hidden = true;
         editingService = g.service;
         runnerForm.hidden = false;
         $("#runner-token").value = "";
@@ -1665,11 +1760,10 @@ function renderRunners() {
 }
 async function reloadServices() {
   [services, serviceEvents] = canService
-    ? await Promise.all(
-        ["serviceList", "serviceHistory"].map((action) =>
-          api(action, { scope: "qa" }),
-        ),
-      )
+    ? await Promise.all([
+        api("serviceList", { scope: "qa", includeAccess: true }),
+        api("serviceHistory", { scope: "qa" }),
+      ])
     : [[], []];
 }
 $("#automation").onclick = async () => {

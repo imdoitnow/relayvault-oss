@@ -848,7 +848,16 @@ summary {
 #runner-list button {
   margin: 4px 6px 4px 0;
 }
-#runner-error {
+#runner-list .revoke-check {
+  border-left: 3px solid #a0212b;
+  background: #fff6f4;
+  padding: 10px 14px;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+#runner-list .revoke-check strong { margin-top: 0; }
+#runner-list .revoke-check p:empty { display: none; }
+#runner-list .revoke-check [role=alert], #runner-error {
   color: #a0212b;
 }
 #expiry {
@@ -906,9 +915,16 @@ summary {
 #client-heading { margin: 0; font-size: 17px; }
 #client-summary, #client-panel small { color: #526175; font-size: 13px; }
 #client-list { max-height: 320px; overflow: auto; margin-bottom: 12px; }
+#client-filter { width: auto; max-width: 100%; margin-left: auto; }
+#client-list summary { cursor: pointer; color: #174d82; }
+#client-list article[hidden] { display: none; }
+#client-list .empty > div:nth-child(2), #client-list .expired > div:nth-child(2) {
+  color: #884009;
+  font-weight: 600;
+}
 #client-list article {
   display: grid;
-  grid-template-columns: 1fr 1.3fr 1.1fr;
+  grid-template-columns: 1fr 1fr 1.3fr 1.1fr;
   gap: 12px;
   padding: 12px 0;
   border-top: 1px solid #d3dae2;
