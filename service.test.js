@@ -300,7 +300,13 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
   const report = (client) =>
     deviceRequest({ op: "list", client }, () => binding);
   const revision = db.services()[0].generation;
+  const older = { platform: "windows", version: "v0.1.0-alpha.3" };
+  assert.deepEqual(await report(older), []);
+  assert.equal(db.services()[0].transition, undefined);
+  time += 1000;
+  const transition = { ...older, at: time };
   assert.deepEqual(await report(clientInfo), []);
+  assert.deepEqual(db.services()[0].transition, transition);
   assert.equal(db.services()[0].generation, revision);
   assert.equal(db.services()[0].lastSeen, time);
   assert.equal(db.services()[0].lastUsed, undefined);
@@ -308,6 +314,9 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
   assert.deepEqual(db.services()[0].client, clientInfo);
   await web.click("#client-refresh");
   await web.getByText("Windows · " + clientVersion).waitFor();
+  await web.getByText("직전 버전 보고").click();
+  await web.getByText("Windows · " + older.version, { exact: true }).waitFor();
+  assert.match(await web.innerText("#client-list"), /버전 변경 감지/);
   assert.match(await web.innerText("#client-list"), /보안 설치 필요/);
   assert.match(await web.innerText("#client-list"), /허용 계정 없음/);
   await web.selectOption("#client-filter", "attention");
@@ -352,6 +361,7 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
   assert.equal((await api("serviceList", { scope: "personal" })).status, 403);
   const statusRows = await (await api("serviceList")).json();
   assert.deepEqual(statusRows[0].client, clientInfo);
+  assert.deepEqual(statusRows[0].transition, transition);
   assert.equal(statusRows[0].aliases, undefined);
   const detailed = await (
     await api("serviceList", { includeAccess: true })
@@ -511,8 +521,10 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
   ).json();
   assert.equal((await listAccounts(opt)).length, 5);
   assert.equal(db.services()[0].client, undefined);
+  assert.equal(db.services()[0].transition, undefined);
   assert.equal((await report(clientInfo)).length, 5);
   assert.equal(db.services()[0].client, undefined);
+  assert.equal(db.services()[0].transition, undefined);
   time += 3600000;
   await assert.rejects(listAccounts(opt));
   writeFileSync(opt.tokenFile, bindService(replacement.token, vaultOrigin));

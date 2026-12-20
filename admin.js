@@ -586,7 +586,11 @@ export function adminServer(
                   changed: time,
                   lastUsed: previous?.lastUsed,
                   ...(keepToken && previous.client
-                    ? { client: previous.client, lastSeen: previous.lastSeen }
+                    ? {
+                        client: previous.client,
+                        lastSeen: previous.lastSeen,
+                        transition: previous.transition,
+                      }
                     : {}),
                   recent: previous?.recent,
                   previous: grace

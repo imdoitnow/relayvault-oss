@@ -6,6 +6,7 @@ import {
   parseServiceHeader,
   inheritedNames,
   serviceSummary,
+  recordClient,
 } from "./service-access.js";
 
 test("service authentication enforces both expiry boundaries and rejects malformed records", () => {
@@ -62,4 +63,36 @@ test("admin views exclude token hashes and preview only active descendants", () 
     "team/b",
   ]);
   assert.deepEqual(inheritedNames(db, { all: true }, 11), []);
+});
+
+test("reports keep one platform/version transition and reject untrusted history", () => {
+  const id = "a".repeat(32);
+  const token = "rv2_" + id + "_" + "c".repeat(64);
+  const item = {
+    id,
+    until: 500000,
+    hash: createHash("sha256").update(token).digest("hex"),
+  };
+  const db = { services: () => [item], transaction: (fn) => fn() };
+  const send = (client, time) =>
+    recordClient(db, { id, token }, item, client, time);
+  const first = { platform: "windows", version: "v1.0.0" };
+  const second = { ...first, version: "v1.0.1" };
+  send(first, 1);
+  send(second, 2);
+  send({ ...second, mode: "notify" }, 3);
+  send({ ...second, mode: "notify" }, 4);
+  assert.equal(item.lastSeen, 3);
+  assert.deepEqual(serviceSummary(item).transition, { ...first, at: 2 });
+  send({ ...first, transition: { ...first, at: 5 } }, 5);
+  assert.equal(item.lastSeen, 3);
+  send(first, 6);
+  assert.deepEqual(serviceSummary(item).transition, { ...second, at: 6 });
+  send({ ...first, platform: "macos" }, 7);
+  assert.deepEqual(serviceSummary(item).transition, { ...first, at: 7 });
+  for (const transition of [
+    { ...first, at: 8 },
+    { ...first, at: 7, token: "private" },
+  ])
+    assert.equal(serviceSummary({ ...item, transition }).transition, undefined);
 });
