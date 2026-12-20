@@ -4,14 +4,23 @@
 
 이미 연결했다면 Codex에서 “relayvault-browser의 허용 계정 수만 확인해 줘”라고 요청하세요. 정상 조회되면 추가 설치가 필요 없습니다. 다른 PC에서 처음 연결할 때는 관리자가 제공한 볼트 HTTPS 주소가 필요합니다. GitHub 주소와 다릅니다. [자체 호스팅 연결 안내](self-host.ko.md)를 참고하세요.
 
-## 원격 연결 전용 ZIP · 비공개 개발본
+## 기존 HTTPS 볼트에 연결하기 · 권장
+
+**[beta.2](https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.2) 다운로드** · [RelayVault-Connect.zip](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.2/RelayVault-Connect.zip) · [SHA256SUMS](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.2/SHA256SUMS)
+
+### Codex에 그대로 보내는 요청
+
+> https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.2에서 RelayVault-Connect.zip과 SHA256SUMS를 받아 파일을 검증하고 이 PC의 Codex를 기존 HTTPS 볼트에 연결해 줘. 먼저 기존 연결과 Node.js 24, Codex CLI, Chrome 또는 Edge를 확인해 줘. 기존 등록은 덮어쓰지 마. 새 연결이 필요하면 Connect-RelayVault.cmd 창을 열어 줘. 주소 입력과 기기 승인은 내가 직접 할게. 완료 후 허용 계정 수만 확인해 줘.
+
+### 직접 연결하기
 
 Windows x64에 Node.js 24, Codex CLI 및 Chrome 또는 Edge가 있는 경우 사용합니다. Git, npm 설치 명령, 관리자 권한, 로컬 볼트 서비스가 필요 없습니다. 스킬은 사용법을 안내할 수 있고, 실제 기기 인증과 브라우저 로그인은 Codex가 호출하는 MCP 도구가 처리합니다.
 
-1. 신뢰하는 빌드에서 받은 `RelayVault-Connect.zip`의 SHA-256을 확인합니다. ZIP에는 디지털 서명이 없습니다. 기존 폴더에 덮어쓰지 마세요.
+1. 내려받은 폴더에서 PowerShell로 `Get-FileHash .\RelayVault-Connect.zip -Algorithm SHA256`을 실행하고 `SHA256SUMS`의 같은 파일 항목과 대조합니다. 다르면 실행하지 마세요. ZIP에는 디지털 서명이 없습니다. 기존 폴더에 덮어쓰지 마세요.
 2. 사용자 홈에 압축을 풀고 `%USERPROFILE%\RelayVault-Connect\Connect-RelayVault.cmd`를 실행합니다. Windows가 압축 파일 이름으로 폴더를 한 번 더 만들지 않도록 확인하세요. 이 폴더를 이후에도 유지합니다.
 3. 서버 주소를 확인하고 입력합니다. 빈 입력은 취소합니다. 브라우저에서 직접 승인하고 허용할 테스트 계정을 선택한 후 Codex를 다시 엽니다. 이미 등록 파일이 있으면 연결을 변경하지 않고 종료합니다. 파일 존재만으로 유효한 연결인지 확인할 수는 없습니다.
 4. 연결 후 위의 계정 수 확인 요청을 사용합니다. 승인 직후 허용 계정이 0개일 수 있습니다. 기기 토큰은 Windows 사용자별 DPAPI로 보호되며 같은 사용자의 프로그램과 격리되지는 않습니다.
+
 ### 관리 화면과 같은 기기 확인하기
 
 beta.2부터 연결 완료와 상태 확인, ZIP 제거 확인 화면에 **서비스 계정 이름 · 12자리 ID**를 표시합니다. 예를 들어 `업무 노트북 · 0123456789ab`라면 관리 화면의 **서비스 계정 · 토큰 → 등록된 서비스 계정 및 토큰**에서 같은 ID를 찾으세요. 기기 이름은 승인할 때 직접 입력한 이름이며 Windows 컴퓨터 이름과 다를 수 있습니다. 8자리 승인 코드와 12자리 ID는 용도가 다릅니다.
@@ -31,13 +40,9 @@ beta.2부터 연결 완료와 상태 확인, ZIP 제거 확인 화면에 **서�
 
 개발자는 저장소에서 `bash scripts/build-pc.sh --remote-only`로 ZIP과 체크섬을 만듭니다. 빌드는 압축을 다시 풀어 MCP 모의 조회를 검사합니다. PC에 Node.js가 없으면 Node.js가 포함된 [통합 실행 파일](windows-service.ko.md)의 **새 기기 연결**도 사용할 수 있습니다.
 
-## 저장소에서 직접 연결하는 경우
+## 소스 저장소에서 설치하는 경우
 
-### Codex에 그대로 보내는 요청
-
-> 내가 지정한 RelayVault 저장소의 docs/windows.ko.md에 따라 이 Windows PC의 Codex에 RelayVault를 설치해 줘. 설치 화면과 확인 코드는 내가 볼 수 있게 열어 줘. 브라우저에서 비밀번호와 확인 코드는 내가 직접 입력할게. 설치 후 연결을 확인해 줘. 기존 MCP와 다른 프로젝트는 건드리지 마.
-
-### 설치를 수행하는 에이전트용 안내
+아래 Git 및 npm 절차는 소스에서 직접 설치하는 경우에만 사용합니다. ZIP으로 연결했다면 이 단계를 건너뛰세요.
 
 1. Windows 네이티브 사용자 세션에서 GitHub 저장소 접근, Node.js 24 및 npm, Chrome, Edge 또는 Playwright Chromium 설치 여부를 확인합니다. 로그인 전용 브라우저는 Chrome, Edge, Playwright Chromium 순서로 설치 여부를 점검합니다. 작업용 브라우저는 별도로 선택합니다. 기존 프로젝트의 Node 버전을 변경하지 않습니다. 필요한 경우 사용자가 허용한 방식으로 의존성을 설치합니다. 회사 PC에서는 조직의 설치 정책을 따릅니다.
 2. 신뢰하는 저장소의 main을 해당 사용자의 전용 영구 폴더에 복제합니다. 예시는 %USERPROFILE%\\RelayVault-client 입니다. 기존 복사본은 원격 주소와 변경 사항을 확인하고 fast-forward로만 갱신합니다. 설치 위치를 이후에도 유지합니다.
@@ -89,7 +94,7 @@ MCP는 조회와 인증 요청마다 별도 실행기를 시작합니다. 기기
 
 **alpha.3 키 전환** · alpha.2 이전 및 alpha.2 설치본은 기존 서명키와 자동 업데이트 경로가 다릅니다. 공식 alpha.3 이상 전체 설치본으로 한 번 갱신하고 Codex를 재시작하세요. 기존 설치 위치와 기기 설정을 유지하세요.
 
-Codex에 “RelayVault Windows 업데이트 상태를 확인해 줘”라고 요청할 수 있습니다. 에이전트는 설치 폴더에서 아래 표에 맞춰 실행합니다. 자동화할 때는 일시 정지가 없는 `node scripts/windows.mjs update status` 형태도 지원합니다.
+Codex에 “RelayVault Windows 업데이트 상태를 확인해 줘”라고 요청할 수 있습니다. ZIP 사용자는 연결 폴더에서 `node scripts/windows.mjs update status`를 실행합니다. 아래 표의 `Install-Windows.cmd`는 소스 설치용입니다. ZIP에서는 이 부분을 `node scripts/windows.mjs`로 바꾸고 뒤의 인수를 그대로 사용하세요.
 
 | 명령 | 동작 |
 | --- | --- |

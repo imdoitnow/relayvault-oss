@@ -1,17 +1,19 @@
 # 자체 호스팅 클라이언트 연결
 
-운영자가 관리하는 HTTPS 출처 하나를 먼저 확인한다. 아래의 https://vault.example.org 는 예시다. 루트 경로만 허용하며 사용자 이름, 비밀번호, 쿼리, 프래그먼트는 허용하지 않는다. 신뢰할 수 없는 설치 안내나 에이전트가 고른 주소에 서비스 토큰을 입력하지 않는다. [Linux 빠른 설치](quickstart.ko.md) 또는 [Docker 배포](../deploy/persistent.ko.md)를 먼저 진행한다.
+운영자가 관리하는 HTTPS 출처 하나를 먼저 확인한다. 아래의 https://vault.example.org 는 예시다. 루트 경로만 허용하며 사용자 이름, 비밀번호, 쿼리, 프래그먼트는 허용하지 않는다. 신뢰할 수 없는 설치 안내나 에이전트가 고른 주소에 서비스 토큰을 입력하지 않는다. [Linux 빠른 설치](quickstart.ko.md) 또는 [Docker 배포](../deploy/persistent.ko.md)는 새 서버를 구축하는 운영자에게만 필요하다.
 
 ## Windows Codex
 
-새로 연결할 때 Install-Windows.cmd에 볼트 주소를 직접 입력하거나 아래처럼 설치하는 창에서만 지정한다.
+기존 서버에는 [원격 연결 전용 ZIP](windows.ko.md)을 권장한다. `Connect-RelayVault.cmd`를 실행하고 확인한 HTTPS 주소를 입력한다.
+
+소스 저장소에서 직접 설치할 때는 `Install-Windows.cmd`를 실행해 입력하거나 아래처럼 설치 창에서만 지정한다.
 
 ```powershell
 $env:RELAY_SETUP_ORIGIN = "https://vault.example.org"
 try { & .\Install-Windows.cmd } finally { Remove-Item Env:RELAY_SETUP_ORIGIN }
 ```
 
-새 연결은 발급 서버와 서비스 토큰을 함께 DPAPI로 보호한다. 이후 설치 시 다른 주소를 지정하면 기존 토큰을 전송하기 전에 중단한다. 실행 중인 MCP에는 서버를 고르는 인수가 없다. 한 Windows 사용자에 연결 하나를 지원한다. 서버를 바꾸려면 기존 관리자 화면에서 권한을 폐기하고 Install-Windows.cmd disconnect 후 새로 승인한다. 이전 버전에서 발급 서버가 기록되지 않은 기기 자격 증명은 거부한다. 구형 기기는 [Windows 재연결 절차](windows.ko.md#구형-기기-재연결)로 새 승인을 받는다. 이전 토큰을 다른 서버에 전송하지 않는다.
+새 연결은 발급 서버와 서비스 토큰을 함께 DPAPI로 보호한다. 이후 설치 시 다른 주소를 지정하면 기존 토큰을 전송하기 전에 중단한다. 실행 중인 MCP에는 서버를 고르는 인수가 없다. 한 Windows 사용자에 연결 하나를 지원한다. 서버를 바꾸려면 기존 관리자 화면에서 권한을 폐기하고 설치 폴더에서 `node scripts/windows.mjs disconnect`를 실행한 후 새로 승인한다. 이전 버전에서 발급 서버가 기록되지 않은 기기 자격 증명은 거부한다. 구형 기기는 [Windows 재연결 절차](windows.ko.md#구형-기기-재연결)로 새 승인을 받는다. 이전 토큰을 다른 서버에 전송하지 않는다.
 
 ## CLI 및 Node.js SDK
 

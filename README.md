@@ -2,11 +2,21 @@
 
 [English](README.en.md)
 
-**베타 준비 중 · 테스트 계정 전용**. [공개 릴리스](https://github.com/imdoitnow/relayvault-oss/releases)에서 설치할 버전을 고르세요. 개발 브랜치의 버전 표시는 배포 완료를 뜻하지 않습니다.
+**[v0.1.0-beta.2](https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.2) · 테스트 계정 전용**
 
-RelayVault는 AI 에이전트가 사용할 계정과 권한을 관리하는 자체 호스팅 볼트입니다. 프로젝트나 테스트 시나리오를 등록하지 않아도 됩니다. 에이전트가 자신의 브라우저와 로그인 세션을 관리합니다.
+RelayVault는 AI 에이전트가 사용할 계정과 권한을 관리하는 자체 호스팅 볼트입니다. 에이전트는 자신의 브라우저에서 허용된 계정으로 로그인을 요청하고 세션을 관리합니다.
 
-저장소를 복제해도 관리 서버나 계정이 생성되지 않습니다. 직접 [서버를 설치](docs/quickstart.ko.md)한 뒤 관리자가 확인한 HTTPS 주소로 연결하세요. 각 운영자가 자신의 서버, 키, 계정과 백업을 관리합니다.
+## Windows에서 시작하기
+
+**기존 HTTPS 볼트에 연결한다면 [RelayVault-Connect.zip](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.2/RelayVault-Connect.zip)을 권장합니다.** 이미 연결된 PC는 다시 설치할 필요가 없습니다.
+
+1. Windows x64에서 Node.js 24, Codex CLI, Chrome 또는 Edge를 준비하세요.
+2. [SHA256SUMS](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.2/SHA256SUMS)와 파일 해시를 대조한 뒤 사용자 홈에 압축을 풀고 `RelayVault-Connect\Connect-RelayVault.cmd`를 실행하세요. 연결 후에도 폴더를 유지하세요.
+3. 관리자가 제공한 볼트 HTTPS 주소를 입력하고 브라우저에서 기기를 승인하세요. **서비스 계정 · 토큰**에서 필요한 테스트 계정만 허용한 뒤 Codex를 다시 시작하세요.
+
+[Codex에 설치를 요청하는 방법과 연결 확인](docs/windows.ko.md) · [기존 서버 주소 확인](docs/self-host.ko.md)
+
+**PC 한 대에서 볼트까지 운영하려면** [RelayVault-Setup.exe](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.2/RelayVault-Setup.exe)의 [실험용 PC 단독 모드](docs/windows-service.ko.md)를 선택하세요. 로컬 서비스 설치에는 관리자 승인이 필요합니다. Node.js 24가 없는 PC에서는 이 파일의 **새 기기 연결**로 원격 볼트만 사용할 수도 있습니다.
 
 ## 신뢰 범위
 
@@ -15,17 +25,13 @@ RelayVault는 AI 에이전트가 사용할 계정과 권한을 관리하는 자�
 - Ego 순차 모드는 기본 프로필의 사이트 저장소를 공유합니다. 로그인과 로그아웃을 사이트에서 확인하세요. 서비스 토큰을 폐기해도 기존 사이트 세션은 남을 수 있습니다.
 - 독립적인 보안 감사를 받지 않았습니다. 실제 개인·운영 계정을 맡기기 전에 위험을 평가하세요.
 
-## 시작하기
+## 체험 및 서버 운영
 
-**[기존 원격 볼트에 Windows Codex 연결](docs/windows.ko.md)** · 이미 연결된 PC는 그대로 사용하세요. 새 PC용 연결 전용 ZIP은 비공개 개발 단계입니다.
-
-**[Windows 서비스 개발본](docs/windows-service.ko.md)** · 기존 Windows 로그인 하나로 쓰는 실험용 설치 방식입니다. [두 사용자 검증용 구성](docs/pc.ko.md)도 유지합니다.
-
-**[서버 없이 모의 체험](docs/try.ko.md)** · 개발본의 `Try-RelayVault.html` 하나로 기기 승인, 계정 선택, 모의 로그인과 로그아웃을 체험합니다. 실제 계정은 사용하지 않습니다.
+**[서버 없이 모의 체험](docs/try.ko.md)** · [Try-RelayVault.html](Try-RelayVault.html) 하나로 기기 승인, 계정 선택, 모의 로그인과 로그아웃을 체험합니다. 실제 계정은 사용하지 않습니다.
 
 **[Linux 서버 빠른 설치](docs/quickstart.ko.md)** · [Docker 배포](deploy/persistent.ko.md)
 
-Linux 전용 일반 사용자로 Node 24와 로컬 HTTPS 프록시를 준비하고, 아래 주소를 직접 운영하는 도메인으로 바꾸세요.
+새 서버를 구축할 운영자는 Linux 전용 일반 사용자로 Node 24와 로컬 HTTPS 프록시를 준비하고, 아래 주소를 직접 운영하는 도메인으로 바꾸세요.
 
 ```sh
 bash scripts/setup-server.sh https://vault.example.org

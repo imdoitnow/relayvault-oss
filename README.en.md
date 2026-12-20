@@ -2,11 +2,21 @@
 
 [한국어](README.md) · [MIT license](LICENSE) · [Report a security issue](SECURITY.md)
 
-**Preparing for beta. Test accounts only.** Choose a [published release](https://github.com/imdoitnow/relayvault-oss/releases) for installation. A version in the development branch may be unreleased. RelayVault is a self-hosted credential vault for agents. You approve aliases and login origins. An agent controls its own browser and requests a login over MCP. No hosted account or server is included.
+**[v0.1.0-beta.2](https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.2) · Test accounts only.** RelayVault is a self-hosted credential vault for agents. You approve aliases and login origins. An agent controls its browser and requests a login over MCP.
+
+## Windows quick start
+
+**For an existing HTTPS vault, use [RelayVault-Connect.zip](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.2/RelayVault-Connect.zip).** Skip installation if this PC is already connected.
+
+1. On Windows x64, check for Node.js 24, Codex CLI and Chrome or Edge.
+2. Verify the download against [SHA256SUMS](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.2/SHA256SUMS). Extract it to your home directory, run `RelayVault-Connect\Connect-RelayVault.cmd` and keep the folder in place.
+3. Enter your administrator’s HTTPS vault address, approve the device in your browser, grant access to the required test accounts and restart Codex.
+
+Use [RelayVault-Setup.exe](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.2/RelayVault-Setup.exe) for the experimental standalone PC vault. Installing the local service requires administrator approval. The EXE also bundles Node.js for PCs without Node.js 24. Choose **새 기기 연결** for remote access only.
 
 ## Try it locally
 
-Open [Try-RelayVault.html](Try-RelayVault.html) locally for a Korean-language offline simulation of device approval, account grants and sign-in. No installation or real credentials are needed. This development file is not included in beta.1.
+Open [Try-RelayVault.html](Try-RelayVault.html) locally for a Korean-language offline simulation of device approval, account grants and sign-in. No installation or real credentials are needed.
 
 ### Local development server
 
