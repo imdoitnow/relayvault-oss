@@ -5,6 +5,7 @@ cd /d "%~dp0" || exit /b 1
 where node.exe >nul 2>&1 || goto node
 node -e "if(Number(process.versions.node.split('.')[0])!==24)process.exit(1)" || goto node
 if /i "%~1"=="update" goto update
+if /i "%~1"=="reconnect" goto reconnect
 if /i "%~1"=="disconnect" goto disconnect
 if /i "%~1"=="status" goto status
 echo RelayVault - Windows Codex
@@ -26,6 +27,12 @@ node scripts\windows.mjs update "%~2" || goto failed
 goto done
 :status
 node scripts\windows.mjs status || goto failed
+goto done
+:reconnect
+set "RELAY_SETUP_ORIGIN="
+set /p "RELAY_SETUP_ORIGIN=Confirm vault HTTPS origin for new pairing: "
+if not defined RELAY_SETUP_ORIGIN goto failed
+node scripts\windows.mjs reconnect || goto failed
 goto done
 :disconnect
 node scripts\windows.mjs disconnect || goto failed

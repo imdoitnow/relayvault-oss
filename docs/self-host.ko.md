@@ -11,7 +11,7 @@ $env:RELAY_SETUP_ORIGIN = "https://vault.example.org"
 try { & .\Install-Windows.cmd } finally { Remove-Item Env:RELAY_SETUP_ORIGIN }
 ```
 
-새 연결은 발급 서버와 서비스 토큰을 함께 DPAPI로 보호한다. 이후 설치 시 다른 주소를 지정하면 기존 토큰을 전송하기 전에 중단한다. 실행 중인 MCP에는 서버를 고르는 인수가 없다. 한 Windows 사용자에 연결 하나를 지원한다. 서버를 바꾸려면 기존 관리자 화면에서 권한을 폐기하고 Install-Windows.cmd disconnect 후 새로 승인한다. 이전 버전에서 발급 서버가 기록되지 않은 기기 자격 증명은 거부한다. 기존 권한을 관리 화면에서 폐기하고 Install-Windows.cmd disconnect 후 정확한 서버에 다시 연결한다.
+새 연결은 발급 서버와 서비스 토큰을 함께 DPAPI로 보호한다. 이후 설치 시 다른 주소를 지정하면 기존 토큰을 전송하기 전에 중단한다. 실행 중인 MCP에는 서버를 고르는 인수가 없다. 한 Windows 사용자에 연결 하나를 지원한다. 서버를 바꾸려면 기존 관리자 화면에서 권한을 폐기하고 Install-Windows.cmd disconnect 후 새로 승인한다. 이전 버전에서 발급 서버가 기록되지 않은 기기 자격 증명은 거부한다. 구형 기기는 [Windows 재연결 절차](windows.ko.md#구형-기기-재연결)로 새 승인을 받는다. 이전 토큰을 다른 서버에 전송하지 않는다.
 
 ## CLI 및 Node.js SDK
 
