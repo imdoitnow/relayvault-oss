@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RelayVault · 오프라인 모의 체험</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f9;color:#182c42;font:16px/1.6 system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:32px 5%}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+strong{font-size:20px}small{font-weight:650;color:#21625c;background:#dcf3ef;padding:5px 10px;border-radius:4px}
+h1{font-size:clamp(23px,4vw,32px);margin:32px 0 6px}
+h2{font-size:18px;margin:0}
+p{margin:6px 0 16px;color:#425971}
+section{margin:16px 0;background:white;padding:20px;border:1px solid #cdd8e4;border-radius:8px}
+section:last-of-type{border-top:4px solid #1b7069}
+button{font:inherit;font-weight:600;color:white;background:#155c59;border:1px solid #155c59;border-radius:5px;padding:8px 14px;cursor:pointer}
+button:disabled{background:#edf1f5;border-color:#d8e1ea;color:#5a6a7c;cursor:default}
+footer button{background:white;color:#155c59}
+label{display:inline-flex;align-items:center;gap:8px;padding:10px 16px 10px 0}
+input{width:19px;height:19px;accent-color:#155c59}
+output{display:block;padding:12px;background:#eef5fa;overflow-wrap:anywhere}
+#actions{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+footer{font-size:14px}
+</style>
+<main>
+<header><strong>RelayVault</strong><small>오프라인 · 모의 체험</small></header>
+<h1>에이전트에 로그인 권한을 부여해 보세요</h1>
+<p>한 화면에서 관리자와 에이전트 역할을 번갈아 체험합니다. 모든 계정과 로그인은 가상이며 실제 볼트, 사이트, Codex와 연결되지 않습니다.</p>
+<noscript>체험하려면 JavaScript를 지원하는 브라우저에서 파일을 여세요.</noscript>
+<section>
+<div class="row"><h2>01　관리자 · 기기 승인</h2><button id="approve" disabled>기기 승인</button></div>
+<p>체험 PC에서 연결을 요청했습니다. 승인만으로는 계정이 공개되지 않습니다.</p>
+<h2>02　관리자 · 허용할 계정 선택</h2>
+<p>체크하면 즉시 허용되고 해제하면 이후 로그인이 차단됩니다.</p>
+<label><input type="checkbox" disabled>qa-member · 일반</label>
+<label><input type="checkbox" disabled>qa-admin · 관리자</label>
+</section>
+<section>
+<h2>03　에이전트 · 모의 상점 로그인</h2>
+<p>허용된 별칭만 표시됩니다. 비밀번호를 입력하거나 전달할 필요가 없습니다.</p>
+<output id="status" aria-live="polite"></output>
+<div id="actions"></div>
+<div id="session" role="status"></div>
+</section>
+<footer>새로고침하거나 탭을 닫으면 체험이 초기화됩니다.<button id="reset" disabled>처음부터</button></footer>
+</main>
+<script>
+"use strict";
+const accounts = ["qa-member", "qa-admin"];
+const boxes = [...document.querySelectorAll("input")];
+const approve = document.querySelector("#approve");
+const actions = document.querySelector("#actions");
+const session = document.querySelector("#session");
+const reset = document.querySelector("#reset");
+let approved, signedIn;
+function render() {
+  approve.disabled = approved;
+  approve.textContent = approved ? "승인됨" : "기기 승인";
+  boxes.forEach(box => box.disabled = !approved);
+  const allowed = accounts.filter((_, i) => approved && boxes[i].checked);
+  document.querySelector("#status").textContent = approved
+    ? "허용 계정 " + allowed.length + "개" + (allowed.length ? " · " + allowed.join(", ") : " · 위에서 계정을 선택하세요.")
+    : "기기 승인 대기 중";
+  actions.replaceChildren();
+  session.textContent = "";
+  if (signedIn) {
+    session.textContent = signedIn + " 모의 로그인 완료. " + (allowed.includes(signedIn)
+      ? "권한을 해제해 보거나 로그아웃 후 다른 계정을 선택하세요."
+      : "권한을 회수해도 기존 사이트 세션은 남습니다. 별도로 로그아웃하세요.");
+    const logout = document.createElement("button");
+    logout.textContent = "모의 로그아웃";
+    logout.onclick = () => { signedIn = null; render(); };
+    actions.append(logout);
+  } else {
+    for (const name of allowed) {
+      const button = document.createElement("button");
+      button.textContent = name + " 모의 로그인";
+      button.onclick = () => {
+        if (!approved || signedIn || !boxes[accounts.indexOf(name)].checked) return;
+        signedIn = name;
+        render();
+      };
+      actions.append(button);
+    }
+  }
+}
+function clearDemo() {
+  approved = false;
+  signedIn = null;
+  boxes.forEach(box => box.checked = false);
+  render();
+}
+approve.onclick = () => { approved = true; render(); };
+boxes.forEach(box => box.onchange = render);
+reset.onclick = clearDemo;
+reset.disabled = false;
+window.addEventListener("pagehide", clearDemo);
+window.addEventListener("pageshow", clearDemo);
+clearDemo();
+</script>
+</html>

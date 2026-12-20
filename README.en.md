@@ -6,6 +6,10 @@
 
 ## Try it locally
 
+Open [Try-RelayVault.html](Try-RelayVault.html) locally for a Korean-language offline simulation of device approval, account grants and sign-in. No installation or real credentials are needed. This development file is not included in beta.1.
+
+### Local development server
+
 Use a fresh source directory, Node.js 24, npm and a regular Linux user.
 
 ```sh

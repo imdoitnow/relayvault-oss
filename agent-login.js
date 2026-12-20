@@ -42,7 +42,7 @@ async function serviceRequest(
   const { secret, origin } = serviceBinding(binding);
   if (
     !secret.startsWith("rv2_") ||
-    !["list", "inspect", "login"].includes(action)
+    !["list", "inspect", "login", "identity"].includes(action)
   )
     throw denied();
   // Older servers validate client strictly but ignore new request fields.
@@ -72,6 +72,9 @@ async function serviceRequest(
   if (!res.ok) throw denied();
   return res.json();
 }
+export async function serviceIdentity(binding) {
+  return serviceRequest(binding, "identity", {});
+}
 export async function listAccounts({
   client,
   credential,
@@ -97,6 +100,7 @@ async function query(
   action,
   {
     tokenFile = process.env.RELAY_TOKEN_FILE,
+    localQuery,
     credential,
     socket = "/srv/relayvault-pilot/ipc/runner/exec.sock",
     loginUrl,
@@ -110,6 +114,9 @@ async function query(
       (!credential && !isAbsolute(socket))
     )
       throw denied();
+    // Only an in-process owner can supply this function. Never accept it from IPC.
+    if (typeof localQuery === "function")
+      return await localQuery(name, action, { loginUrl, serviceUrl });
     const secret = credential ? credential() : token(tokenFile);
     if (credential && !secret.startsWith("rv2_")) throw denied();
     if (secret.startsWith("rv2_"))

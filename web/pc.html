@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>RelayVault · 계정 관리</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script defer src="./pc.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <strong
+          ><svg viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="4" fill="#8fc6ff" />
+            <g stroke="#10273c" stroke-width="2.4" fill="none">
+              <circle cx="16" cy="16" r="9" />
+              <circle cx="16" cy="16" r="3" />
+              <path d="M16 7v6m-8 7 5-3m11 3-5-3" />
+            </g></svg
+          >RelayVault</strong
+        ><span>로컬 관리 · 테스트 전용</span><time id="expiry" hidden></time
+        ><button id="change" hidden>비밀번호 변경</button
+        ><button id="logout" hidden>로그아웃</button>
+      </nav>
+    </header>
+    <main>
+      <form id="auth" class="panel">
+        <small>RELAYVAULT / LOCAL</small>
+        <h1>관리자 로그인</h1>
+        <p>이 PC에 설정한 관리 비밀번호를 입력하세요.</p>
+        <label
+          >관리 비밀번호<input
+            type="password"
+            name="password"
+            autocomplete="off"
+            required
+            autofocus
+        /></label>
+        <button class="primary">로그인</button>
+        <p role="alert"></p>
+      </form>
+      <section hidden id="dashboard">
+        <div class="row">
+          <h1>계정 관리</h1>
+          <button id="add" class="primary">＋ 계정 등록</button>
+        </div>
+        <div id="stats"></div>
+        <div class="panel">
+          <div class="row">
+            <h2>이 PC · Codex</h2>
+            <button id="device"></button>
+          </div>
+          <p id="policy"></p>
+          <div class="row">
+            <input
+              id="search"
+              type="search"
+              placeholder="별칭 또는 도메인 검색"
+              aria-label="계정 검색"
+            /><button id="reload">새로고침</button>
+          </div>
+          <div id="list"></div>
+        </div>
+        <p id="notice" role="status"></p>
+        <p>
+          테스트 계정만 등록하세요. 로그인 권한을 회수해도 사이트 세션은 남을 수
+          있습니다.
+        </p>
+      </section>
+      <dialog>
+        <form id="editor" autocomplete="off">
+          <small>RELAYVAULT / LOCAL</small>
+          <h2>테스트 계정 등록</h2>
+          <p>
+            로그인 주소는 비밀번호를 입력하는 곳입니다. 다른 도메인으로 돌아오는
+            경우 서비스 주소도 지정하세요.
+          </p>
+          <label
+            >별칭<input
+              name="name"
+              required
+              maxlength="64"
+              pattern="[a-zA-Z0-9_\-]+"
+              placeholder="qa-member"
+          /></label>
+          <label
+            >로그인 주소<input
+              name="login"
+              type="url"
+              maxlength="1024"
+              required
+              placeholder="https://example.org/login"
+          /></label>
+          <label
+            >서비스 주소 (선택)<input
+              name="serviceUrl"
+              type="url"
+              maxlength="512"
+              placeholder="https://app.example.org/"
+          /></label>
+          <label>사용자명<input name="user" required maxlength="1024" /></label>
+          <label
+            >비밀번호<input
+              type="password"
+              name="pass"
+              autocomplete="new-password"
+              required
+              maxlength="1024"
+          /></label>
+          <footer>
+            <button type="button" id="cancel">취소</button
+            ><button class="primary">등록</button>
+          </footer>
+        </form>
+      </dialog>
+    </main>
+  </body>
+</html>

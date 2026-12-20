@@ -626,7 +626,15 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
     [],
   );
   assert.equal((await config()).label, "Office");
+  const deviceId = (await config()).id;
+  assert.deepEqual(
+    await (
+      await post(installed, { action: "identity", id: "unrelated" })
+    ).json(),
+    { id: deviceId.slice(0, 12), label: "Office" },
+  );
   assert.ok((await api("revokeRunner", { id: (await config()).id })).ok);
+  assert.equal((await post(installed, { action: "identity" })).status, 403);
   await assert.rejects(
     listAccounts({ credential: () => bindService(installed, vaultOrigin) }),
   );

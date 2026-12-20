@@ -23,6 +23,8 @@ import { browserMcp } from "./browser-mcp.mjs";
 import { chromium } from "playwright";
 import { serverOrigin, bindService, serviceBinding } from "../client-origin.js";
 
+import { serviceIdentity } from "../agent-login.js";
+
 const script = fileURLToPath(import.meta.url);
 // Windows PowerShell must discover its own modules even under PowerShell 7.
 export function powershellEnv(parent, extra) {
@@ -150,7 +152,11 @@ function codex(action) {
  if($LASTEXITCODE -ne 0){throw "Codex list"}
  $m=$items | Where-Object {$_.name -eq "relayvault-browser"}
  if($m -and ($m.transport.type -ne "stdio" -or $m.transport.args[0] -ne $env:RV_SCRIPT -or $m.transport.args[1] -ne "serve")){throw "Conflict"}
- if($env:RV_ACTION -eq "check"){return}
+ if($env:RV_ACTION -in @("remove-connect","identity")){
+   if($m -and ($m.transport.command -ne $env:RV_NODE -or $m.transport.args.Count -ne 2)){throw "Conflict"}
+   if(!$m -and (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'RelayVault\device.dpapi'))){throw "Unowned device"}
+ }
+ if($env:RV_ACTION -in @("check","identity")){return}
  if($env:RV_ACTION -eq "register"){
    & $c mcp add relayvault-browser -- $env:RV_NODE $env:RV_SCRIPT serve | Out-Null
  }elseif($m){
@@ -215,6 +221,71 @@ function testProtection(dir, origin) {
   }
 }
 
+// Only the public prefix used in the admin UI leaves the worker.
+export async function deviceDisplay(binding, cache, lookup = serviceIdentity) {
+  const { secret, origin } = serviceBinding(binding);
+  const id = secret.slice(4, 16);
+  const valid = (row) =>
+    row?.id === id &&
+    typeof row.label === "string" &&
+    row.label.trim() &&
+    row.label.length <= 48 &&
+    !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(row.label);
+  try {
+    const row = await lookup(binding);
+    if (valid(row)) {
+      const result = { id, label: row.label };
+      try {
+        cache.write({ ...result, origin });
+      } catch {
+        /* Display works without disk cache. */
+      }
+      return result;
+    }
+  } catch {
+    /* Offline, revoked or older server. */
+  }
+  try {
+    const row = cache.read();
+    if (row?.origin === origin && valid(row))
+      return { id, label: row.label, cached: true };
+  } catch {
+    /* No matching label. */
+  }
+  return { id };
+}
+export function identityText({ id, label, cached }) {
+  return (
+    (label ? label + (cached ? " (마지막 확인)" : "") : "이름 확인 불가") +
+    " · " +
+    id
+  );
+}
+function displayCache(dir) {
+  const path = join(dir, "device-label.dpapi");
+  return {
+    read: () =>
+      JSON.parse(Buffer.from(decrypt(path), "base64").toString("utf8")),
+    write(row) {
+      const stage = mkdtempSync(join(dir, "display-"));
+      try {
+        const file = join(stage, "metadata");
+        writeFileSync(
+          file,
+          encrypt(Buffer.from(JSON.stringify(row)).toString("base64")),
+          { flag: "wx" },
+        );
+        renameSync(file, path);
+      } finally {
+        rmSync(stage, { recursive: true, force: true });
+      }
+    },
+  };
+}
+export async function showDevice() {
+  const row = await runWorker({ op: "identity" });
+  console.log("서비스 계정 · " + identityText(row));
+}
 async function workerCommand({ op, account, selected, request, client }) {
   if (op === "selftest") {
     const scratch = mkdtempSync(join(tmpdir(), "rv-probe-"));
@@ -232,6 +303,13 @@ async function workerCommand({ op, account, selected, request, client }) {
         verify: async () => [],
       });
       if (unprotect(file) !== bindService(fresh, host)) throw Error();
+      const sample = { id: "1".repeat(12), label: "테스트 PC" };
+      const cache = displayCache(scratch);
+      const binding = unprotect(file);
+      await deviceDisplay(binding, cache, async () => sample);
+      const last = await deviceDisplay(binding, cache, async () => null);
+      if (!last.cached || last.label !== sample.label || last.id !== sample.id)
+        throw Error();
       return true;
     } finally {
       rmSync(scratch, { recursive: true, force: true });
@@ -244,6 +322,8 @@ async function workerCommand({ op, account, selected, request, client }) {
   )
     throw Error();
   const file = join(dir, "device.dpapi");
+  if (op === "identity")
+    return deviceDisplay(unprotect(file), displayCache(dir));
   if (op === "binding") return bindingState(decrypt(file));
   return deviceRequest(
     { op, account, selected, request, client },
@@ -294,9 +374,16 @@ export async function main(action, updateStatus) {
     realpathSync(dir).toLowerCase() !== dir.toLowerCase()
   )
     throw Error();
-  if (action === "disconnect") {
-    codex("disconnect");
+  if (action === "identity") {
+    codex("identity");
+    await showDevice().catch(() => console.log("기기 정보 확인 불가"));
+    return;
+  }
+  if (action === "disconnect" || action === "remove-connect") {
+    codex(action);
     if (existsSync(file)) unlinkSync(file);
+    const cache = join(dir, "device-label.dpapi");
+    if (existsSync(cache)) unlinkSync(cache);
     console.log(
       "로컬 연결을 제거했습니다. 관리 화면에서도 기기 서비스 계정을 폐기하세요.",
     );
@@ -306,6 +393,7 @@ export async function main(action, updateStatus) {
     const origin = serverOrigin(process.env.RELAY_SETUP_ORIGIN);
     console.log("새 기기 승인 대상 " + origin);
     const count = await reconnect(dir, origin);
+    await showDevice().catch(() => console.log("기기 정보 확인 불가"));
     console.log("재연결 완료 · " + accessMessage(count));
     console.log(
       "새 기기의 권한을 확인한 다음 이전 기기 권한을 폐기하고 Codex를 재시작하세요.",
@@ -410,6 +498,7 @@ export async function main(action, updateStatus) {
     return;
   }
   if (action === "setup") codex("register");
+  await showDevice().catch(() => console.log("기기 정보 확인 불가"));
   console.log("RelayVault 연결 확인 · " + accessMessage(accounts.length));
 }
 async function boot(action) {

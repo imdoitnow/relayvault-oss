@@ -11,10 +11,10 @@ dest="$out/$name.tar.gz"
 tmp=$(mktemp -d "$out/.relay-package.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 git archive --format=tar --prefix="$name/" "$revision" -- \
-  '*.js' '*.test.js' package.json package-lock.json .gitignore .github/workflows/verify.yml README.md LICENSE SECURITY.md Install-Windows.cmd \
-  extension/{manifest.json,form.js,login.html,login.js,worker.js} web/{app.js,index.html,style.css} 'scripts/*.mjs' 'scripts/*.sh' scripts/mac/{package.json,package-lock.json} README.en.md \
+  '*.js' '*.test.js' package.json package-lock.json .gitignore .github/workflows/verify.yml README.md LICENSE SECURITY.md Install-Windows.cmd Install-PC.cmd Try-RelayVault.html \
+  extension/{manifest.json,form.js,login.html,login.js,worker.js} web/{app.js,index.html,style.css,pc.html,pc.js} 'scripts/*.mjs' 'scripts/*.sh' scripts/mac/{package.json,package-lock.json} README.en.md \
   'deploy/*.sh' 'deploy/*.mjs' 'deploy/*.md' 'deploy/*.yaml' \
-  'deploy/relayvault-*.service' 'docs/*.md' \
+  'windows/*' 'deploy/relayvault-*.service' 'docs/*.md' \
   | gzip -n >"$tmp/$name.tar.gz"
 (cd "$tmp"; sha256sum "$name.tar.gz" >"$name.tar.gz.sha256")
 ln "$tmp/$name.tar.gz" "$dest"

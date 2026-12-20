@@ -244,12 +244,14 @@ export function adminServer(
       }
       if (service) {
         const auth = parseServiceHeader(req.headers.authorization);
-        if (!auth || !["list", "inspect", "login"].includes(action))
+        if (!auth || !["list", "inspect", "login", "identity"].includes(action))
           return send(403);
         const db = store.get("qa");
         const registry = db.services();
         const principal = authenticateService(auth, registry, time);
         if (!principal) return send(403);
+        if (action === "identity")
+          return send(200, { id: principal.id.slice(0, 12), label: principal.label });
         const rows = [];
         const aliases = new Set(db.list());
         for (const name of action === "list" ? aliases : [body.account]) {

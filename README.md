@@ -17,6 +17,12 @@ RelayVault는 AI 에이전트가 사용할 계정과 권한을 관리하는 자�
 
 ## 시작하기
 
+**[기존 원격 볼트에 Windows Codex 연결](docs/windows.ko.md)** · 이미 연결된 PC는 그대로 사용하세요. 새 PC용 연결 전용 ZIP은 비공개 개발 단계입니다.
+
+**[Windows 서비스 개발본](docs/windows-service.ko.md)** · 기존 Windows 로그인 하나로 쓰는 실험용 설치 방식입니다. [두 사용자 검증용 구성](docs/pc.ko.md)도 유지합니다.
+
+**[서버 없이 모의 체험](docs/try.ko.md)** · 개발본의 `Try-RelayVault.html` 하나로 기기 승인, 계정 선택, 모의 로그인과 로그아웃을 체험합니다. 실제 계정은 사용하지 않습니다.
+
 **[Linux 서버 빠른 설치](docs/quickstart.ko.md)** · [Docker 배포](deploy/persistent.ko.md)
 
 Linux 전용 일반 사용자로 Node 24와 로컬 HTTPS 프록시를 준비하고, 아래 주소를 직접 운영하는 도메인으로 바꾸세요.
@@ -28,8 +34,6 @@ bash scripts/setup-server.sh https://vault.example.org
 [자체 호스팅 서버를 사용하는 경우 먼저 연결 주소를 지정하세요.](docs/self-host.ko.md)
 
 **[macOS Codex · 키체인 연결 및 Chrome 점검 (실험)](docs/mac.ko.md)**
-
-**Windows Codex** — [자연어 설치 요청과 기기 연결 안내](docs/windows.ko.md) · [설치 프로그램](Install-Windows.cmd)
 
 연결 후 관리 화면에서 해당 기기에 테스트 계정을 허용하세요. Codex를 다시 시작하고 목록을 확인하세요. 원격 OAuth MCP는 조회 전용입니다. 로그인에는 브라우저 MCP 또는 신뢰하는 실행 환경의 SDK를 사용하세요.
 

@@ -127,3 +127,46 @@ test("device permissions must match exact aliases without disclosing account met
   for (const bad of [[], ["a", "a"], ["a/b"]])
     assert.throws(() => checkAccess(rows, bad));
 });
+
+test("display only this service's public prefix and a matching safe device label", async () => {
+  const { deviceDisplay, identityText } = await import("./scripts/windows.mjs");
+  const id = "123456abcdef",
+    origin = "https://vault.example.org";
+  const binding =
+    "rv2_" + id + "a".repeat(20) + "_" + "b".repeat(64) + "@" + origin;
+  let row;
+  const cache = { write: (value) => (row = value), read: () => row };
+  const live = await deviceDisplay(binding, cache, async () => ({
+    id,
+    label: "집 pc",
+    extra: "ignored",
+  }));
+  assert.deepEqual(live, { id, label: "집 pc" });
+  assert.deepEqual(row, { ...live, origin });
+  assert.equal(identityText(live), "집 pc · " + id);
+  const offline = async () => {
+    throw Error();
+  };
+  assert.deepEqual(await deviceDisplay(binding, cache, offline), {
+    ...live,
+    cached: true,
+  });
+  assert.deepEqual(
+    await deviceDisplay(binding.replace("vault.", "other."), cache, offline),
+    { id },
+  );
+  row = undefined;
+  for (const data of [
+    { id: "other", label: "other" },
+    { id, label: "x\nspoof" },
+    { id, label: "\u202efoo" },
+    { id, label: "" },
+    { id, label: "x".repeat(49) },
+    null,
+  ]) {
+    assert.deepEqual(await deviceDisplay(binding, cache, async () => data), {
+      id,
+    });
+  }
+  assert.equal(row, undefined);
+});
