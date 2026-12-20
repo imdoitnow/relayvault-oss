@@ -42,10 +42,10 @@ function setup(t) {
       env.requests.push(url);
       if (url.includes("api.github.com"))
         return JSON.stringify([
-          { tag_name: env.tag, assets: [{ name: "windows-update.json" }] },
+          { tag_name: env.tag, assets: [{ name: "windows-update-v2.json" }] },
         ]);
-      if (url.endsWith("windows-update.json")) return env.manifest;
-      assert.ok(url.endsWith("/" + env.tag + "/windows-runtime.json"));
+      if (url.endsWith("windows-update-v2.json")) return env.manifest;
+      assert.ok(url.endsWith("/" + env.tag + "/windows-runtime-v2.json"));
       return env.runtime;
     },
     async (entry) => {

@@ -261,11 +261,11 @@ export function updater(
         (r) =>
           !r.draft &&
           tagPattern.test(r.tag_name) &&
-          r.assets?.some((a) => a.name === "windows-update.json"),
+          r.assets?.some((a) => a.name === "windows-update-v2.json"),
       );
       if (!release) return;
       const tag = release.tag_name;
-      const envelope = await read(base + tag + "/windows-update.json", 8192);
+      const envelope = await read(base + tag + "/windows-update-v2.json", 8192);
       const m = inspect(envelope, key, tag, clock());
       if (
         m.build <=
@@ -312,7 +312,7 @@ export function updater(
       )
         return;
       const payload = await read(
-        base + tag + "/windows-runtime.json",
+        base + tag + "/windows-runtime-v2.json",
         2 * 1024 * 1024,
       );
       ensure(hash(payload) === m.digest);

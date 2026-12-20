@@ -107,8 +107,8 @@ async function main([action, path, tag, number, priority, out, ...extra]) {
   );
   inspect(manifest, publicKey, tag, Date.now());
   mkdirSync(out);
-  writeFileSync(join(out, "windows-runtime.json"), runtime, { flag: "wx" });
-  writeFileSync(join(out, "windows-update.json"), manifest, { flag: "wx" });
+  writeFileSync(join(out, "windows-runtime-v2.json"), runtime, { flag: "wx" });
+  writeFileSync(join(out, "windows-update-v2.json"), manifest, { flag: "wx" });
 }
 if (import.meta.main)
   main(process.argv.slice(2)).catch(() => {
