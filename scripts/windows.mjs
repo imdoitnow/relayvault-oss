@@ -187,6 +187,20 @@ function egoExecutable() {
     "[Console]::OutputEncoding=[Text.Encoding]::UTF8; [Console]::Write((Get-Command ego-browser.exe -CommandType Application | Select-Object -First 1).Source)",
   );
 }
+// Set only the access rules. Set-Acl may request audit privileges on reinstall.
+function restrictDirectory(dir) {
+  powershell(
+    `$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User
+   $acl=Get-Acl -LiteralPath $env:RV_DIR
+   $acl.SetAccessRuleProtection($true,$false)
+   foreach($rule in @($acl.Access)){$acl.RemoveAccessRuleSpecific($rule)}
+   $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
+   ([IO.DirectoryInfo]::new($env:RV_DIR)).SetAccessControl($acl)`,
+    "",
+    { RV_DIR: dir },
+  );
+}
+
 function testProtection(dir, origin) {
   const probe = bindService(
     "rv2_" + "0".repeat(32) + "_" + "0".repeat(64),
@@ -206,6 +220,8 @@ async function workerCommand({ op, account, selected, request, client }) {
     const scratch = mkdtempSync(join(tmpdir(), "rv-probe-"));
     try {
       const host = "https://vault.example.org";
+      restrictDirectory(scratch);
+      restrictDirectory(scratch);
       testProtection(scratch, host);
       const file = join(scratch, "device.dpapi");
       const old = "rv2_" + "0".repeat(32) + "_" + "0".repeat(64);
@@ -323,16 +339,7 @@ export async function main(action, updateStatus) {
     });
     await chrome.close();
     console.log("Windows 사용자 전용 저장소를 준비합니다.");
-    powershell(
-      `$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User
-   $acl=Get-Acl -LiteralPath $env:RV_DIR
-   $acl.SetAccessRuleProtection($true,$false)
-   foreach($rule in @($acl.Access)){$acl.RemoveAccessRuleSpecific($rule)}
-   $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
-   Set-Acl -LiteralPath $env:RV_DIR -AclObject $acl`,
-      "",
-      { RV_DIR: dir },
-    );
+    restrictDirectory(dir);
     mkdirSync(root, { recursive: true });
     if (!existsSync(file)) {
       testProtection(dir, origin);
