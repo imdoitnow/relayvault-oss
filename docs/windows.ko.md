@@ -10,7 +10,7 @@
 
 ### Codex에 그대로 보내는 요청
 
-> https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.2에서 RelayVault-Connect.zip과 SHA256SUMS를 받아 파일을 검증하고 이 PC의 Codex를 기존 HTTPS 볼트에 연결해 줘. 먼저 기존 연결과 Node.js 24, Codex CLI, Chrome 또는 Edge를 확인해 줘. 기존 등록은 덮어쓰지 마. 새 연결이 필요하면 Connect-RelayVault.cmd 창을 열어 줘. 주소 입력과 기기 승인은 내가 직접 할게. 완료 후 허용 계정 수만 확인해 줘.
+> 다음 릴리스에서 RelayVault-Connect.zip과 SHA256SUMS를 받아 파일을 검증하고 이 PC의 Codex를 기존 HTTPS 볼트에 연결해 줘. 먼저 기존 연결과 Node.js 24, Codex CLI, Chrome 또는 Edge를 확인해 줘. 기존 등록은 덮어쓰지 마. 새 연결이 필요하면 Connect-RelayVault.cmd 창을 열어 줘. 주소 입력과 기기 승인은 내가 직접 할게. 완료 후 허용 계정 수만 확인해 줘. https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.2
 
 ### 직접 연결하기
 
