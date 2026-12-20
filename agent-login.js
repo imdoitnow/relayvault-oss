@@ -45,6 +45,12 @@ async function serviceRequest(
     !["list", "inspect", "login"].includes(action)
   )
     throw denied();
+  // Older servers validate client strictly but ignore new request fields.
+  const activeVersion = client?.active;
+  if (activeVersion !== undefined) {
+    client = { ...client };
+    delete client.active;
+  }
   const res = await fetch(origin + "/service", {
     method: "POST",
     redirect: "error",
@@ -54,7 +60,14 @@ async function serviceRequest(
       "Content-Type": "application/json",
       Authorization: "Bearer " + secret,
     },
-    body: JSON.stringify({ action, account, loginUrl, serviceUrl, client }),
+    body: JSON.stringify({
+      action,
+      account,
+      loginUrl,
+      serviceUrl,
+      client,
+      activeVersion,
+    }),
   });
   if (!res.ok) throw denied();
   return res.json();

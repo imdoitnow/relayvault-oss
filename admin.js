@@ -294,7 +294,14 @@ export function adminServer(
         if (action !== "list") return send(403);
         if (body.client) {
           try {
-            recordClient(db, auth, principal, body.client, time);
+            recordClient(
+              db,
+              auth,
+              principal,
+              body.client,
+              time,
+              body.activeVersion,
+            );
           } catch {
             // Optional telemetry must never block an authorized list request.
           }

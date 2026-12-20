@@ -69,6 +69,7 @@ const clientSchema = z
     platform: z.enum(["windows", "macos"]),
     version,
     mode: z.enum(["auto", "manual", "notify"]).optional(),
+    active: version.optional(),
     pending: version.optional(),
     available: version.optional(),
     security: z.boolean().optional(),
@@ -86,10 +87,18 @@ const transitionSchema = z
   })
   .strict();
 
-export function recordClient(db, auth, principal, report, time) {
+export function recordClient(db, auth, principal, report, time, activeVersion) {
   const parsed = clientSchema.safeParse(report);
   if (!parsed.success) return;
   const client = parsed.data;
+  const active = version.safeParse(activeVersion);
+  if (
+    client.platform === "windows" &&
+    active.success &&
+    active.data !== client.version
+  )
+    client.active = active.data;
+  else delete client.active;
   if (
     principal.lastSeen > time - 60000 &&
     JSON.stringify(principal.client) === JSON.stringify(client)

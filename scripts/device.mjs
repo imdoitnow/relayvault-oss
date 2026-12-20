@@ -43,8 +43,8 @@ export async function pair(open, send = fetch, wait = sleep, host) {
   throw Error();
 }
 // Included in signed runtime updates, including on older bootstraps.
-export const clientVersion = "v0.1.0-alpha.4";
-export const clientBuild = 4;
+export const clientVersion = "v0.1.0-alpha.5";
+export const clientBuild = 5;
 
 export function clientReport(platform, status) {
   const info = { platform, version: clientVersion };
@@ -53,6 +53,11 @@ export function clientReport(platform, status) {
   return {
     ...info,
     mode: status.mode,
+    ...(platform === "windows" &&
+    status.active &&
+    status.active !== clientVersion
+      ? { active: status.active }
+      : {}),
     ...(status.pending ? { pending: status.pending } : {}),
     ...(available
       ? {
