@@ -113,6 +113,16 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
   assert.match(await web.innerText("#policy-preview .added"), /추가 2개/);
   const original = await issue();
   assert.match(original, /^rv2_/);
+  await web.click("#client-list summary");
+  assert.deepEqual(
+    (await web.locator("#client-list details small").allTextContents()).sort(),
+    roles,
+  );
+  await web.selectOption("#client-filter", "unreported");
+  assert.equal(await web.locator("#client-list article:visible").count(), 1);
+  await web.selectOption("#client-filter", "empty");
+  assert.equal(await web.locator("#client-list article:visible").count(), 0);
+  await web.selectOption("#client-filter", "all");
   const opt = { tokenFile: join(dir, "svc.rvtoken") };
   writeFileSync(opt.tokenFile, bindService(original, vaultOrigin), {
     mode: 0o600,
@@ -245,6 +255,9 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
   await web.fill("#auth input", password);
   await web.click("#auth button");
   await web.click("#automation");
+  await web.locator("#client-list article").waitFor();
+  assert.match(await web.innerText("#client-list"), /토큰 만료/);
+  assert.equal(await web.locator("#client-list details").count(), 0);
   await web.getByText("권한 변경 · 토큰 교체").click();
   await web
     .locator("#runner-accounts label")
@@ -254,6 +267,13 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
   writeFileSync(opt.tokenFile, bindService(await issue(), vaultOrigin));
   assert.equal((await listAccounts(opt)).length, 1);
   await web.getByText("서비스 계정 폐기").click();
+  const warning = web.locator(".revoke-check");
+  assert.match(await warning.innerText(), /모든 기기/);
+  assert.match(await warning.innerText(), /work/);
+  await warning.getByText("취소").click();
+  assert.equal((await listAccounts(opt)).length, 1);
+  await web.getByText("서비스 계정 폐기").click();
+  await warning.getByText("폐기 확정").click();
   await web.getByText("서비스 계정 폐기").waitFor({ state: "hidden" });
   await assert.rejects(listAccounts(opt));
   assert.deepEqual(db.services(), []);
@@ -289,6 +309,9 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
   await web.click("#client-refresh");
   await web.getByText("Windows · " + clientVersion).waitFor();
   assert.match(await web.innerText("#client-list"), /보안 설치 필요/);
+  assert.match(await web.innerText("#client-list"), /허용 계정 없음/);
+  await web.selectOption("#client-filter", "attention");
+  assert.equal(await web.locator("#client-list article:visible").count(), 1);
   assert.equal(await web.inputValue("#runner-token"), permanent);
   await web.setViewportSize({ width: 375, height: 800 });
   assert.ok(
@@ -329,6 +352,15 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
   assert.equal((await api("serviceList", { scope: "personal" })).status, 403);
   const statusRows = await (await api("serviceList")).json();
   assert.deepEqual(statusRows[0].client, clientInfo);
+  assert.equal(statusRows[0].aliases, undefined);
+  const detailed = await (
+    await api("serviceList", { includeAccess: true })
+  ).json();
+  assert.deepEqual(
+    detailed[0].aliases.sort(),
+    (await listAccounts(opt)).map((a) => a.account).sort(),
+  );
+  assert.doesNotMatch(JSON.stringify(detailed), /rv2_|fixture-|https:|hash/i);
   assert.doesNotMatch(JSON.stringify(statusRows), /rv2_|private|hash/);
   assert.equal((await owner("serviceHistory")).status, 401);
   assert.equal(
@@ -424,6 +456,18 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
     (await change(oldConfig, { all: true, keepToken: true })).status,
     400,
   );
+  const historyBefore = db.serviceHistory();
+  assert.equal(
+    (
+      await api("revokeRunner", {
+        id: oldConfig.id,
+        generation: oldConfig.generation,
+      })
+    ).status,
+    409,
+  );
+  assert.deepEqual(db.serviceHistory(), historyBefore);
+  assert.equal((await listAccounts(opt)).length, 4);
   const move = async (name, folder) => {
     const row = (await (await api("list")).json()).find((r) => r.name === name);
     assert.ok((await api("move", { name, revision: row.revision, folder })).ok);

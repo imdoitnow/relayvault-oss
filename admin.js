@@ -883,7 +883,28 @@ export function adminServer(
       }
       if (action === "serviceList") {
         if (!mayApprove || !mutable || !publicUrl) return send(403);
-        return send(200, db.services().map(serviceSummary));
+        const services = db.services();
+        const summaries = services.map(serviceSummary);
+        if (body.includeAccess === true) {
+          const active = [];
+          for (const [i, service] of services.entries()) {
+            const row = summaries[i];
+            row.expired =
+              !Number.isSafeInteger(service.until) || service.until <= time;
+            row.aliases = [];
+            if (!row.expired) active.push([service, row]);
+          }
+          // Decrypt each account once, using the same access rules as /service.
+          if (active.length) {
+            for (const name of db.list()) {
+              const { account } = db.get(name);
+              for (const [service, row] of active)
+                if (serviceAccess(service, account, time))
+                  row.aliases.push(name);
+            }
+          }
+        }
+        return send(200, summaries);
       }
       if (action === "revokeRunner") {
         if (
@@ -895,6 +916,11 @@ export function adminServer(
         db.transaction(() => {
           const services = db.services();
           const service = services.find((s) => s.id === body.id);
+          if (
+            body.generation !== undefined &&
+            (!service || service.generation !== body.generation)
+          )
+            throw new StalePreview();
           if (service) {
             db.recordService(time, "revoked", service);
             db.services(services.filter((s) => s.id !== body.id));
