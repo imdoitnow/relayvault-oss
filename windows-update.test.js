@@ -1,4 +1,5 @@
 import test from "node:test";
+import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import {
@@ -12,7 +13,12 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { clientReport, clientVersion, clientBuild } from "./scripts/device.mjs";
 import { release } from "./scripts/sign-windows.mjs";
-import { root, updater, inspect } from "./scripts/windows-update.mjs";
+import {
+  root,
+  updater,
+  inspect,
+  allowsUpdate,
+} from "./scripts/windows-update.mjs";
 const { privateKey, publicKey } = generateKeyPairSync("ed25519");
 const pem = publicKey.export({ type: "spki", format: "pem" });
 function setup(t) {
@@ -28,7 +34,7 @@ function setup(t) {
     advance: (hours = 7) => (now += hours * 3600000),
   };
   env.publish = (build, security = false) => {
-    env.tag = "v0.1.0-alpha." + build;
+    env.tag = "v0.1.0-beta." + build;
     Object.assign(
       env,
       release(root, privateKey, env.tag, build, security, now),
@@ -42,6 +48,7 @@ function setup(t) {
       env.requests.push(url);
       if (url.includes("api.github.com"))
         return JSON.stringify([
+          ...(env.earlier ?? []),
           { tag_name: env.tag, assets: [{ name: "windows-update-v2.json" }] },
         ]);
       if (url.endsWith("windows-update-v2.json")) return env.manifest;
@@ -99,7 +106,7 @@ test("invalid signatures, wrong tag, expired metadata and modified runtime never
   assert.throws(() =>
     inspect(e.manifest, pem, e.tag, Date.now() + 91 * 86400000),
   );
-  e.manifest = e.manifest.replace("alpha.", "beta.");
+  e.manifest = e.manifest.replace("beta.", "rc.");
   await assert.rejects(e.u.check("apply"));
   e.publish(clientBuild + 1);
   e.runtime += " ";
@@ -148,7 +155,7 @@ test("probe failure, startup failure, replay and local damage recover safely", a
   });
   assert.equal(attempts.length, 2);
   assert.equal(u.status().result, "rollback");
-  assert.equal(u.status().active, "v0.1.0-alpha." + (clientBuild + 1));
+  assert.equal(u.status().active, "v0.1.0-beta." + (clientBuild + 1));
   e.publish(clientBuild + 2);
   await u.check("apply");
   assert.equal(u.status().pending, undefined);
@@ -206,4 +213,60 @@ test("installed build, same tag and older releases never fetch a runtime", async
   }
   assert.equal(e.requests.length, 6);
   assert.equal(e.probes, 0);
+});
+
+test("release channel follows the installed bootstrap and excludes experiments", () => {
+  const tags = ["v0.2.0-alpha.1", "v0.2.0-beta.1", "v0.2.0-rc.1", "v0.2.0"];
+  for (const [stage, installed] of tags.entries()) {
+    assert.deepEqual(
+      tags.map((tag) => allowsUpdate(tag, installed)),
+      tags.map((_, i) => i > 0 && i >= stage),
+    );
+  }
+  for (const tag of [null, "", "v1.0.0-dev.1", "v1.0.0-beta.1/path"])
+    assert.equal(allowsUpdate(tag), false);
+  assert.throws(
+    () => release(root, privateKey, tags[0], clientBuild + 1, false),
+    /channel excluded/,
+  );
+});
+
+test("automatic and manual checks skip a newer experimental artifact", async (t) => {
+  for (const action of ["background", "check", "apply"]) {
+    const e = setup(t);
+    e.earlier = [
+      {
+        tag_name: "v99.0.0-alpha.1",
+        assets: [{ name: "windows-update-v2.json" }],
+      },
+    ];
+    await e.u.check(action);
+    assert.ok(e.requests.every((url) => !url.includes("alpha")));
+    assert.equal(
+      action === "check" ? e.u.status().available?.tag : e.u.status().pending,
+      e.tag,
+    );
+  }
+});
+
+test("a beta install ignores an experimental update left in its local cache", async (t) => {
+  const e = setup(t);
+  await e.u.check();
+  const db = new DatabaseSync(
+    join(e.dir, ".relayvault-updates", "state.sqlite"),
+  );
+  try {
+    const state = JSON.parse(
+      db.prepare("SELECT data FROM settings WHERE id=1").get().data,
+    );
+    state.pending.tag = "v0.2.0-alpha.1";
+    db.prepare("UPDATE settings SET data=? WHERE id=1").run(
+      JSON.stringify(state),
+    );
+  } finally {
+    db.close();
+  }
+  assert.equal(e.u.status().pending, undefined);
+  await e.u.launch(async (entry) => assert.equal(entry, null));
+  assert.equal(e.u.status().active, clientVersion);
 });

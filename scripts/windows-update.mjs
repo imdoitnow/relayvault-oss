@@ -46,8 +46,17 @@ export const lockHash = (dir) =>
   );
 export const pack = (dir) =>
   JSON.stringify(files.map((f) => readFileSync(join(dir, f), "utf8")));
-const tagPattern =
-  /^v\d{1,6}\.\d{1,6}\.\d{1,6}(?:-(?:alpha|beta|rc)\.\d{1,6})?$/;
+const tagPattern = /^v\d{1,6}\.\d{1,6}\.\d{1,6}(?:-(alpha|beta|rc)\.\d{1,6})?$/;
+// The installer fixes the update channel. Experiments never enter this feed.
+export function allowsUpdate(tag, installed = clientVersion) {
+  const candidate = typeof tag === "string" && tagPattern.exec(tag);
+  const base = typeof installed === "string" && tagPattern.exec(installed);
+  if (!candidate || !base || candidate[1] === "alpha") return false;
+  if (!candidate[1]) return true;
+  if (candidate[1] === "rc") return !!base[1];
+  return base[1] === "beta" || base[1] === "alpha";
+}
+
 const ensure = (value) => {
   if (!value) throw Error("Update rejected");
 };
@@ -70,7 +79,7 @@ export function inspect(envelope, key, tag, now) {
   ensure(
     m.product === repo + "/windows/1" &&
       typeof m.tag === "string" &&
-      tagPattern.test(m.tag) &&
+      allowsUpdate(m.tag) &&
       m.tag === tag &&
       Number.isSafeInteger(m.build) &&
       m.build > 0 &&
@@ -184,7 +193,9 @@ export function updater(
       for (const field of ["active", "previous", "pending", "available"]) {
         if (
           s[field] &&
-          (s[field].build <= baseline || s[field].tag === clientVersion)
+          (s[field].build <= baseline ||
+            s[field].tag === clientVersion ||
+            !allowsUpdate(s[field].tag))
         )
           delete s[field];
       }
@@ -260,7 +271,7 @@ export function updater(
       const release = list.find(
         (r) =>
           !r.draft &&
-          tagPattern.test(r.tag_name) &&
+          allowsUpdate(r.tag_name) &&
           r.assets?.some((a) => a.name === "windows-update-v2.json"),
       );
       if (!release) return;

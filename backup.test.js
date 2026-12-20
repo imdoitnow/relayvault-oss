@@ -43,9 +43,25 @@ function fixture(t, scope) {
       authenticated: "#logout",
     },
   };
+  const service = {
+    id: "a".repeat(32),
+    label: "fixture device",
+    all: true,
+    hash: "excluded",
+  };
+  db.services([service]);
+  db.recordService(1, "issued", service);
   db.save("private-alias", {
     ...account,
-    runners: [{ hash: "excluded" }],
+    mcpApproved: { mode: "fill", until: Number.MAX_SAFE_INTEGER },
+    runners: [
+      {
+        id: service.id,
+        service: true,
+        login: account.login,
+        until: Number.MAX_SAFE_INTEGER,
+      },
+    ],
     state: { cookies: ["cookie-secret"] },
     audit: { events: [{ at: 1, source: "web", kind: "reset" }] },
     loginPaused: true,
@@ -92,6 +108,8 @@ test("restore scoped accounts after loss of all original files, without cookies"
       ...account,
       loginPaused: true,
     });
+    assert.deepEqual(restored.services(), []);
+    assert.deepEqual(restored.serviceHistory(), []);
     assert.equal(restored.get("second").account.user, "another-user");
   } finally {
     restored.close();
