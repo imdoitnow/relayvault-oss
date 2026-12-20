@@ -13,6 +13,7 @@ import {
   writeFileSync,
   unlinkSync,
   realpathSync,
+  renameSync,
 } from "node:fs";
 import { join, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +24,13 @@ import { chromium } from "playwright";
 import { serverOrigin, bindService, serviceBinding } from "../client-origin.js";
 
 const script = fileURLToPath(import.meta.url);
+// Windows PowerShell must discover its own modules even under PowerShell 7.
+export function powershellEnv(parent, extra) {
+  const env = { ...parent, ...extra };
+  for (const key of Object.keys(env))
+    if (key.toLowerCase() === "psmodulepath") delete env[key];
+  return env;
+}
 function powershell(command, input = "", env = {}) {
   const exe = join(
     process.env.SystemRoot,
@@ -44,7 +52,7 @@ function powershell(command, input = "", env = {}) {
       windowsHide: true,
       input,
       timeout: 20000,
-      env: { ...process.env, ...env },
+      env: powershellEnv(process.env, env),
     },
   );
   if (result.status !== 0) throw Error("Windows 작업에 실패했습니다.");
@@ -52,6 +60,9 @@ function powershell(command, input = "", env = {}) {
 }
 function protect(value) {
   serviceBinding(value);
+  return encrypt(value);
+}
+function encrypt(value) {
   const blob = powershell(
     "$s=ConvertTo-SecureString -AsPlainText -Force -String ([Console]::In.ReadToEnd()); [Console]::Write((ConvertFrom-SecureString -SecureString $s))",
     value,
@@ -59,7 +70,7 @@ function protect(value) {
   if (!/^[a-f0-9]{200,8192}$/i.test(blob)) throw Error();
   return blob;
 }
-function unprotect(path) {
+function decrypt(path) {
   if (!lstatSync(path).isFile()) throw Error();
   const data = readFileSync(path, "ascii");
   if (!/^[a-f0-9]{200,8192}$/i.test(data)) throw Error();
@@ -67,8 +78,66 @@ function unprotect(path) {
     '$s=ConvertTo-SecureString -String ([Console]::In.ReadToEnd()); [Console]::Write(([Net.NetworkCredential]::new("",$s)).Password)',
     data,
   );
+  return value;
+}
+function unprotect(path) {
+  const value = decrypt(path);
   serviceBinding(value);
   return value;
+}
+
+export function bindingState(value) {
+  if (
+    typeof value === "string" &&
+    /^rv2_[a-f0-9]{32}_[a-f0-9]{64}$/.test(value)
+  )
+    return "legacy";
+  serviceBinding(value);
+  return "bound";
+}
+
+// Never attach a user-supplied origin to an old secret.
+export async function reconnect(
+  dir,
+  host,
+  {
+    read = decrypt,
+    seal = protect,
+    authorize = approveDevice,
+    verify = (binding) => deviceRequest({ op: "list" }, () => binding),
+  } = {},
+) {
+  const origin = serverOrigin(host);
+  const file = join(dir, "device.dpapi");
+  const original = read(file);
+  if (bindingState(original) !== "legacy") throw Error();
+  const stage = mkdtempSync(join(dir, "pair-"));
+  try {
+    const pending = join(stage, "device.dpapi");
+    const token = await authorize(origin);
+    if (token === original) throw Error();
+    const candidate = bindService(token, origin);
+    writeFileSync(pending, seal(candidate), { flag: "wx" });
+    if (read(pending) !== candidate) throw Error();
+    const accounts = await verify(candidate);
+    if (!Array.isArray(accounts) || read(file) !== original) throw Error();
+    renameSync(pending, file);
+    return accounts.length;
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
+}
+
+function approveDevice(origin) {
+  return pair(
+    (url, code) => {
+      console.log("브라우저에서 5분 내에 승인하세요. 확인 코드 " + code);
+      powershell("Start-Process -FilePath $env:RV_URL", "", { RV_URL: url });
+    },
+    fetch,
+    sleep,
+    origin,
+  );
 }
 function codex(action) {
   return powershell(
@@ -136,24 +205,58 @@ async function workerCommand({ op, account, selected, request, client }) {
   if (op === "selftest") {
     const scratch = mkdtempSync(join(tmpdir(), "rv-probe-"));
     try {
-      testProtection(scratch, "https://vault.example.org");
+      const host = "https://vault.example.org";
+      testProtection(scratch, host);
+      const file = join(scratch, "device.dpapi");
+      const old = "rv2_" + "0".repeat(32) + "_" + "0".repeat(64);
+      const fresh = "rv2_" + "1".repeat(32) + "_" + "1".repeat(64);
+      writeFileSync(file, encrypt(old), { flag: "wx" });
+      await reconnect(scratch, host, {
+        authorize: async () => fresh,
+        verify: async () => [],
+      });
+      if (unprotect(file) !== bindService(fresh, host)) throw Error();
       return true;
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
   }
+  const dir = join(process.env.LOCALAPPDATA, "RelayVault");
+  if (
+    !lstatSync(dir).isDirectory() ||
+    realpathSync(dir).toLowerCase() !== dir.toLowerCase()
+  )
+    throw Error();
+  const file = join(dir, "device.dpapi");
+  if (op === "binding") return bindingState(decrypt(file));
   return deviceRequest(
     { op, account, selected, request, client },
-    () => {
-      const dir = join(process.env.LOCALAPPDATA, "RelayVault");
-      if (
-        !lstatSync(dir).isDirectory() ||
-        realpathSync(dir).toLowerCase() !== dir.toLowerCase()
-      )
-        throw Error();
-      return unprotect(join(dir, "device.dpapi"));
-    },
+    () => unprotect(file),
     privateChannel(),
+  );
+}
+
+export function checkAccess(accounts, expected) {
+  if (
+    !expected.length ||
+    new Set(expected).size !== expected.length ||
+    expected.some((name) => !/^[a-zA-Z0-9_-]{1,64}$/.test(name))
+  )
+    throw Error();
+  const actual = new Set(accounts.map((row) => row.account));
+  const missing = expected.filter((name) => !actual.has(name)).length;
+  const extra = accounts.length - (expected.length - missing);
+  return { missing, extra, ok: missing === 0 && extra === 0 };
+}
+
+function accessMessage(count) {
+  return (
+    "허용된 계정 " +
+    count +
+    "개" +
+    (count
+      ? ""
+      : " · 관리 화면의 서비스 계정에서 필요한 계정 권한을 지정하세요.")
   );
 }
 
@@ -182,6 +285,25 @@ export async function main(action, updateStatus) {
       "로컬 연결을 제거했습니다. 관리 화면에서도 기기 서비스 계정을 폐기하세요.",
     );
     return;
+  }
+  if (action === "reconnect") {
+    const origin = serverOrigin(process.env.RELAY_SETUP_ORIGIN);
+    console.log("새 기기 승인 대상 " + origin);
+    const count = await reconnect(dir, origin);
+    console.log("재연결 완료 · " + accessMessage(count));
+    console.log(
+      "새 기기의 권한을 확인한 다음 이전 기기 권한을 폐기하고 Codex를 재시작하세요.",
+    );
+    return;
+  }
+  if (action === "setup" || action === "status") {
+    if (existsSync(file) && (await runWorker({ op: "binding" })) === "legacy") {
+      console.error(
+        "발급 서버 주소가 없는 구형 기기입니다. Install-Windows.cmd reconnect 를 실행하세요.",
+      );
+      process.exitCode = 1;
+      return;
+    }
   }
   if (action === "setup") {
     const requested = process.env.RELAY_SETUP_ORIGIN;
@@ -214,17 +336,7 @@ export async function main(action, updateStatus) {
     mkdirSync(root, { recursive: true });
     if (!existsSync(file)) {
       testProtection(dir, origin);
-      const value = await pair(
-        (url, code) => {
-          console.log("브라우저에서 5분 내에 승인하세요. 확인 코드 " + code);
-          powershell("Start-Process -FilePath $env:RV_URL", "", {
-            RV_URL: url,
-          });
-        },
-        fetch,
-        sleep,
-        origin,
-      );
+      const value = await approveDevice(origin);
       writeFileSync(file, protect(bindService(value, origin)), { flag: "wx" });
     }
   }
@@ -251,6 +363,26 @@ export async function main(action, updateStatus) {
     }).connect(new StdioServerTransport());
   }
   if (!["status", "setup", "ego"].includes(action)) throw Error();
+  const args = process.argv.slice(3);
+  if (action === "status" && args.length) {
+    if (args[0] !== "--expect" || args.length === 1) {
+      console.error(
+        "사용법 · node scripts/windows.mjs status --expect 별칭 [별칭 ...]",
+      );
+      process.exitCode = 1;
+      return;
+    }
+    const result = checkAccess(await checkDevice(script), args.slice(1));
+    console.log(
+      "기기 권한 검사 · 누락 " +
+        result.missing +
+        "개 · 추가 " +
+        result.extra +
+        "개",
+    );
+    if (!result.ok) process.exitCode = 2;
+    return;
+  }
   const accounts = await checkDevice(script);
   if (action === "ego") {
     const exe = egoExecutable();
@@ -271,7 +403,7 @@ export async function main(action, updateStatus) {
     return;
   }
   if (action === "setup") codex("register");
-  console.log("RelayVault 연결 확인 · 허용된 계정 " + accounts.length + "개");
+  console.log("RelayVault 연결 확인 · " + accessMessage(accounts.length));
 }
 async function boot(action) {
   if (process.platform === "win32" && ["serve", "update"].includes(action)) {
