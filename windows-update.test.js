@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { clientVersion, clientBuild } from "./scripts/device.mjs";
+import { clientReport, clientVersion, clientBuild } from "./scripts/device.mjs";
 import { release } from "./scripts/sign-windows.mjs";
 import { root, updater, inspect } from "./scripts/windows-update.mjs";
 const { privateKey, publicKey } = generateKeyPairSync("ed25519");
@@ -72,9 +72,17 @@ test("signed runtime is deferred to next start, coalesces checks and preserves l
   assert.equal(e.requests.length, 3);
   assert.equal(u.status().active, clientVersion);
   assert.equal(u.status().pending, e.tag);
+  const before = clientReport("windows", u.status());
+  assert.equal(before.pending, e.tag);
+  assert.equal(before.active, undefined);
   const start = async (entry) => assert.ok(entry);
   await u.launch(start);
   assert.equal(u.status().active, e.tag);
+  const running = clientReport("windows", u.status());
+  assert.equal(running.version, clientVersion);
+  assert.equal(running.active, e.tag);
+  assert.equal(running.pending, undefined);
+  assert.equal(clientReport("macos", u.status()).active, undefined);
   await u.check();
   assert.equal(e.probes, 1);
   for (const f of ["device.dpapi", "ego.json"])

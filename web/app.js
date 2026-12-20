@@ -1531,6 +1531,10 @@ function renderClients(rows) {
     }
     const update = element("div", "");
     const flags = [];
+    const mismatch = c?.active && c.active !== c.version;
+    if (mismatch) {
+      flags.push("활성 버전 " + c.active + " · 실행 중인 MCP와 다름");
+    }
     if (c?.result === "rollback") flags.push("이전 버전 복구");
     if (c?.result === "failed") flags.push("업데이트 확인 실패");
     if (c?.pending) flags.push("재시작 대기 " + c.pending);
@@ -1548,6 +1552,11 @@ function renderClients(rows) {
       ),
       element("small", c?.mode ? "업데이트 · " + modes[c.mode] : "정책 미보고"),
     );
+    if (mismatch) {
+      update.append(
+        element("small", "Codex를 다시 시작하고 계정 목록을 조회하세요."),
+      );
+    }
     if (flags.length) {
       item.classList.add("attention");
       update.className = "client-attention";

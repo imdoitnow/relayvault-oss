@@ -293,15 +293,30 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
   assert.deepEqual(await listAccounts(opt), []);
   const clientInfo = clientReport("windows", {
     mode: "auto",
-    available: { tag: "v0.1.0-alpha.4", security: true, compatible: false },
+    available: { tag: "v0.1.0-alpha.6", security: true, compatible: false },
     result: "checked",
   });
   const binding = bindService(permanent, vaultOrigin);
   const report = (client) =>
     deviceRequest({ op: "list", client }, () => binding);
   const revision = db.services()[0].generation;
-  const older = { platform: "windows", version: "v0.1.0-alpha.3" };
-  assert.deepEqual(await report(older), []);
+  const older = { platform: "windows", version: "v0.1.0-alpha.4" };
+  // The old MCP can still be running after another process activated the update.
+  assert.deepEqual(await report({ ...older, active: clientVersion }), []);
+  assert.equal(db.services()[0].client.active, clientVersion);
+  await web.click("#client-refresh");
+  await web.getByText("Windows · " + older.version, { exact: true }).waitFor();
+  assert.match(await web.innerText("#client-list"), /실행 중인 MCP와 다름/);
+  assert.ok(
+    (await web.innerText("#client-list")).includes(
+      "활성 버전 " + clientVersion,
+    ),
+  );
+  await web.selectOption("#client-filter", "attention");
+  assert.equal(await web.locator("#client-list article:visible").count(), 1);
+  await web.selectOption("#client-filter", "all");
+  assert.deepEqual(await report({ ...older, active: "invalid-version" }), []);
+  assert.deepEqual(db.services()[0].client, older);
   assert.equal(db.services()[0].transition, undefined);
   time += 1000;
   const transition = { ...older, at: time };
@@ -314,6 +329,10 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
   assert.deepEqual(db.services()[0].client, clientInfo);
   await web.click("#client-refresh");
   await web.getByText("Windows · " + clientVersion).waitFor();
+  assert.doesNotMatch(
+    await web.innerText("#client-list"),
+    /실행 중인 MCP와 다름/,
+  );
   await web.getByText("직전 버전 보고").click();
   await web.getByText("Windows · " + older.version, { exact: true }).waitFor();
   assert.match(await web.innerText("#client-list"), /버전 변경 감지/);
