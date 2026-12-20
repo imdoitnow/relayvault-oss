@@ -2,7 +2,7 @@
 
 [한국어](README.md) · [MIT license](LICENSE) · [Report a security issue](SECURITY.md)
 
-**Experimental alpha for test accounts.** RelayVault is a self-hosted credential vault for agents. You approve aliases and login origins. An agent controls its own browser and requests a login over MCP. No hosted account or server is included.
+**Preparing for beta. Test accounts only.** Choose a [published release](https://github.com/imdoitnow/relayvault-oss/releases) for installation. A version in the development branch may be unreleased. RelayVault is a self-hosted credential vault for agents. You approve aliases and login origins. An agent controls its own browser and requests a login over MCP. No hosted account or server is included.
 
 ## Try it locally
 

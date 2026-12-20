@@ -8,7 +8,14 @@ import {
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, resolve, relative, isAbsolute } from "node:path";
 import { password } from "@inquirer/prompts";
-import { root, pack, hash, lockHash, inspect } from "./windows-update.mjs";
+import {
+  root,
+  pack,
+  hash,
+  lockHash,
+  inspect,
+  allowsUpdate,
+} from "./windows-update.mjs";
 import { clientVersion, clientBuild } from "./device.mjs";
 import { publicKey } from "./windows-trust.mjs";
 
@@ -20,6 +27,7 @@ export function release(
   security,
   now = Date.now(),
 ) {
+  if (!allowsUpdate(tag)) throw Error("Release channel excluded");
   const runtime = pack(dir);
   const message = JSON.stringify({
     product: "imdoitnow/relayvault-oss/windows/1",
@@ -90,6 +98,7 @@ async function main([action, path, tag, number, priority, out, ...extra]) {
     !publicKey ||
     Number(number) !== clientBuild ||
     tag !== clientVersion ||
+    !allowsUpdate(tag) ||
     !["security", "normal"].includes(priority) ||
     !out
   )

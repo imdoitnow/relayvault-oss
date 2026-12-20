@@ -2,7 +2,11 @@
 
 [English](README.en.md)
 
-**실험용 알파 · 테스트 계정 전용**. 저장소를 복제해도 관리 서버나 계정이 생성되지 않습니다. 직접 [서버를 설치](docs/quickstart.ko.md)한 뒤 관리자가 확인한 HTTPS 주소로 연결하세요. 각 운영자가 자신의 서버, 키, 계정과 백업을 관리합니다.
+**베타 준비 중 · 테스트 계정 전용**. [공개 릴리스](https://github.com/imdoitnow/relayvault-oss/releases)에서 설치할 버전을 고르세요. 개발 브랜치의 버전 표시는 배포 완료를 뜻하지 않습니다.
+
+RelayVault는 AI 에이전트가 사용할 계정과 권한을 관리하는 자체 호스팅 볼트입니다. 프로젝트나 테스트 시나리오를 등록하지 않아도 됩니다. 에이전트가 자신의 브라우저와 로그인 세션을 관리합니다.
+
+저장소를 복제해도 관리 서버나 계정이 생성되지 않습니다. 직접 [서버를 설치](docs/quickstart.ko.md)한 뒤 관리자가 확인한 HTTPS 주소로 연결하세요. 각 운영자가 자신의 서버, 키, 계정과 백업을 관리합니다.
 
 ## 신뢰 범위
 
@@ -27,8 +31,9 @@ bash scripts/setup-server.sh https://vault.example.org
 
 **Windows Codex** — [자연어 설치 요청과 기기 연결 안내](docs/windows.ko.md) · [설치 프로그램](Install-Windows.cmd)
 
+연결 후 관리 화면에서 해당 기기에 테스트 계정을 허용하세요. Codex를 다시 시작하고 목록을 확인하세요. 원격 OAuth MCP는 조회 전용입니다. 로그인에는 브라우저 MCP 또는 신뢰하는 실행 환경의 SDK를 사용하세요.
+
 - [VPS 로그인 실행 권한 격리와 지원 범위](docs/isolated-login.ko.md)
-RelayVault는 에이전트가 사용할 테스트 계정과 접근 권한을 관리하는 자체 호스팅용 알파 소프트웨어입니다. 프로젝트와 테스트 시나리오를 등록할 필요가 없습니다. 원격 OAuth MCP는 계정 조회를 제공하며, 신뢰하는 호스트의 서비스 계정과 Node.js SDK로 호스트가 소유한 Playwright 페이지에 로그인할 수 있습니다. 브라우저 조작과 사이트 세션 관리는 호스트가 담당합니다.
 
 - [Ego·Chrome·Edge 백그라운드 로그인과 프로필 설정](docs/browser-login.ko.md)
 - [로그인 주소와 서비스 주소 설정](docs/web-login.ko.md)
