@@ -141,13 +141,19 @@ async function api(action, data = {}, archive = false) {
     );
   if (action === "changePassword" && response.status === 503) {
     if (result.rotation === "revoked") {
-      lock("연결 권한을 폐기하고 관리 세션을 종료했습니다. 비밀번호는 바뀌지 않았습니다. 기존 비밀번호로 로그인해 다시 시도하세요.");
+      lock(
+        "연결 권한을 폐기하고 관리 세션을 종료했습니다. 비밀번호는 바뀌지 않았습니다. 기존 비밀번호로 로그인해 다시 시도하세요.",
+      );
       throw Error("비밀번호 저장 실패");
     }
-    throw Error("비밀번호와 권한을 변경하지 못했습니다. 저장소 상태를 확인하세요.");
+    throw Error(
+      "비밀번호와 권한을 변경하지 못했습니다. 저장소 상태를 확인하세요.",
+    );
   }
   if (action === "folder" && response.status === 503)
-    throw Error("폴더 변경을 완료하지 못했습니다. 저장소 상태와 폴더 목록을 다시 확인하세요.");
+    throw Error(
+      "폴더 변경을 완료하지 못했습니다. 저장소 상태와 폴더 목록을 다시 확인하세요.",
+    );
   if (action === "issueService" && response.status === 409)
     throw Object.assign(
       Error("권한 대상이 변경되었습니다. 계정 관리로 돌아가 다시 확인하세요."),
@@ -1405,7 +1411,13 @@ policyMode.onchange = runnerType.onchange = () => {
   $("#issue").disabled = !svc && !$("#runner-accounts input");
   updatePreview();
 };
+let clientRequest = 0;
 function clearRunner() {
+  clientRequest++;
+  $("#client-panel").hidden = true;
+  $("#client-list").replaceChildren();
+  $("#client-summary").textContent = "";
+  $("#client-refresh").disabled = false;
   serviceEvents = [];
   previewNames = undefined;
   auditFilter.replaceChildren();
@@ -1437,7 +1449,73 @@ $("#runner-close").onclick = () => {
   clearRunner();
   $("#automation").focus();
 };
+function renderClients(rows) {
+  const list = $("#client-list");
+  list.replaceChildren();
+  const reported = rows.filter((s) => s.client).length;
+  $("#client-summary").textContent =
+    `서비스 계정 ${rows.length}개 · 기기 보고 ${reported}개 · 조회 ${formatTime(Date.now())}`;
+  const modes = { auto: "자동", notify: "알림만", manual: "수동" };
+  for (const s of rows) {
+    const c = s.client;
+    const item = element("article", "");
+    const name = element("div", "");
+    name.append(
+      element("strong", s.label),
+      element("small", s.until <= Date.now() ? "권한 만료" : "권한 유효"),
+    );
+    const client = element("div", "");
+    client.append(
+      element(
+        "span",
+        c
+          ? (c.platform === "windows" ? "Windows" : "macOS") + " · " + c.version
+          : "보고 없음",
+      ),
+      element("small", "마지막 보고 · " + formatTime(s.lastSeen)),
+    );
+    const update = element("div", "");
+    const flags = [];
+    if (c?.result === "rollback") flags.push("이전 버전 복구");
+    if (c?.result === "failed") flags.push("업데이트 확인 실패");
+    if (c?.pending) flags.push("재시작 대기 " + c.pending);
+    if (c?.available)
+      flags.push(
+        (c.security ? "보안 " : "") +
+          (c.compatible === false ? "설치 필요 " : "새 버전 ") +
+          c.available,
+      );
+    update.append(
+      element(
+        "span",
+        flags.join(" · ") ||
+          (c?.result === "checked" ? "확인 완료" : "확인 정보 없음"),
+      ),
+      element("small", c?.mode ? "업데이트 · " + modes[c.mode] : "정책 미보고"),
+    );
+    if (flags.length) update.className = "client-attention";
+    item.append(name, client, update);
+    list.append(item);
+  }
+}
+$("#client-refresh").onclick = async () => {
+  const id = ++clientRequest;
+  $("#client-refresh").disabled = true;
+  try {
+    const rows = await api("serviceList", { scope: "qa" });
+    if (id === clientRequest) renderClients(rows);
+  } catch {
+    if (id === clientRequest)
+      $("#client-summary").textContent = "기기 정보를 갱신하지 못했습니다.";
+  } finally {
+    if (id === clientRequest) $("#client-refresh").disabled = false;
+  }
+};
 function renderRunners() {
+  clientRequest++;
+  $("#client-refresh").disabled = false;
+  $("#client-panel").hidden = !canService;
+  if (canService) renderClients(services);
   const choices = $("#runner-accounts"),
     list = $("#runner-list");
   choices.replaceChildren();

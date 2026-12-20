@@ -1,5 +1,5 @@
 import { runWorker, serveWorker } from "./device-worker.mjs";
-import { deviceRequest, pair, checkDevice } from "./device.mjs";
+import { deviceRequest, pair, checkDevice, clientReport } from "./device.mjs";
 export { pair };
 import { tmpdir } from "node:os";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -132,7 +132,7 @@ function testProtection(dir, origin) {
   }
 }
 
-async function workerCommand({ op, account, selected, request }) {
+async function workerCommand({ op, account, selected, request, client }) {
   if (op === "selftest") {
     const scratch = mkdtempSync(join(tmpdir(), "rv-probe-"));
     try {
@@ -143,7 +143,7 @@ async function workerCommand({ op, account, selected, request }) {
     }
   }
   return deviceRequest(
-    { op, account, selected, request },
+    { op, account, selected, request, client },
     () => {
       const dir = join(process.env.LOCALAPPDATA, "RelayVault");
       if (
@@ -157,7 +157,7 @@ async function workerCommand({ op, account, selected, request }) {
   );
 }
 
-export async function main(action) {
+export async function main(action, updateStatus) {
   if (process.platform !== "win32" || !isAbsolute(process.env.LOCALAPPDATA))
     throw Error();
   if (action === "worker") return serveWorker(workerCommand);
@@ -234,7 +234,19 @@ export async function main(action) {
     return browserMcp(root, {
       windows: true,
       egoExecutable,
-      worker: runWorker,
+      worker: (command) => {
+        if (command.op !== "list") return runWorker(command);
+        let status;
+        try {
+          status = updateStatus?.();
+        } catch {
+          /* status is optional */
+        }
+        return runWorker({
+          ...command,
+          client: clientReport("windows", status),
+        });
+      },
       egoConfig: join(dir, "ego.json"),
     }).connect(new StdioServerTransport());
   }

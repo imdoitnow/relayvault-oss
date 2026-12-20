@@ -9,7 +9,8 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, resolve, relative, isAbsolute } from "node:path";
 import { password } from "@inquirer/prompts";
 import { root, pack, hash, lockHash, inspect } from "./windows-update.mjs";
-import { publicKey, baseline } from "./windows-trust.mjs";
+import { clientVersion, clientBuild } from "./device.mjs";
+import { publicKey } from "./windows-trust.mjs";
 
 export function release(
   dir,
@@ -76,11 +77,7 @@ async function main([action, path, tag, number, priority, out, ...extra]) {
     );
     writeFileSync(
       join(root, "scripts/windows-trust.mjs"),
-      "export const publicKey = " +
-        JSON.stringify(pem) +
-        ";\nexport const baseline = " +
-        baseline +
-        ";\n",
+      "export const publicKey = " + JSON.stringify(pem) + ";\n\n",
     );
     console.log(
       "Review and distribute windows-trust.mjs. Public key SHA-256:",
@@ -91,7 +88,8 @@ async function main([action, path, tag, number, priority, out, ...extra]) {
   if (
     action !== "sign" ||
     !publicKey ||
-    Number(number) <= baseline ||
+    Number(number) !== clientBuild ||
+    tag !== clientVersion ||
     !["security", "normal"].includes(priority) ||
     !out
   )

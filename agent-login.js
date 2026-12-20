@@ -34,7 +34,11 @@ function token(path) {
     closeSync(fd);
   }
 }
-async function serviceRequest(binding, action, account, loginUrl, serviceUrl) {
+async function serviceRequest(
+  binding,
+  action,
+  { account, loginUrl, serviceUrl, client },
+) {
   const { secret, origin } = serviceBinding(binding);
   if (
     !secret.startsWith("rv2_") ||
@@ -50,12 +54,13 @@ async function serviceRequest(binding, action, account, loginUrl, serviceUrl) {
       "Content-Type": "application/json",
       Authorization: "Bearer " + secret,
     },
-    body: JSON.stringify({ action, account, loginUrl, serviceUrl }),
+    body: JSON.stringify({ action, account, loginUrl, serviceUrl, client }),
   });
   if (!res.ok) throw denied();
   return res.json();
 }
 export async function listAccounts({
+  client,
   credential,
   tokenFile = process.env.RELAY_TOKEN_FILE,
 } = {}) {
@@ -63,6 +68,7 @@ export async function listAccounts({
     const rows = await serviceRequest(
       credential ? credential() : token(tokenFile),
       "list",
+      { client },
     );
     return rows.map(({ account, loginUrl, serviceUrl }) => ({
       account,
@@ -94,7 +100,11 @@ async function query(
     const secret = credential ? credential() : token(tokenFile);
     if (credential && !secret.startsWith("rv2_")) throw denied();
     if (secret.startsWith("rv2_"))
-      return await serviceRequest(secret, action, name, loginUrl, serviceUrl);
+      return await serviceRequest(secret, action, {
+        account: name,
+        loginUrl,
+        serviceUrl,
+      });
     const dir = lstatSync(dirname(socket)),
       sock = lstatSync(socket);
     if (

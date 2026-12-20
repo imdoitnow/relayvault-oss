@@ -33,8 +33,8 @@ Linux의 깨끗한 개발 사본에서 `bash scripts/public-bundle.sh dist`를 �
 
 서명용 개인키와 암호는 저장소, 웹 서버 배포물, CI 로그, GitHub 첨부 파일에 포함하지 않는다. 별도 배포자가 새 신뢰 체계를 시작할 때만 빈 공개키 상태에서 `node scripts/sign-windows.mjs init /absolute/private/windows.pem`을 실행한다. 개인키는 프로젝트 외부의 소유자 전용 디렉터리에 보관하고 공개키 지문을 별도로 대조한다. 이미 공개키가 있으면 재생성하지 않는다. 자체 포크는 공개 저장소 주소와 신뢰키를 함께 교체한다.
 
-1. 검토된 공개 커밋의 깨끗한 사본을 사용한다. 버전 태그와 별도로 항상 증가하는 정수 빌드를 부여한다. 전체 설치본의 baseline은 해당 설치본에 이미 포함된 빌드를 가리킨다. 배포된 빌드 번호를 재사용하지 않는다.
-2. 예시 명령은 `node scripts/sign-windows.mjs sign /absolute/private/windows.pem v0.1.0-alpha.2 2 normal /absolute/new-output`이다. 보안 수정은 normal 대신 security를 지정한다. 암호는 비공개 입력창에서만 받는다.
+1. 검토된 공개 커밋의 깨끗한 사본을 사용한다. 버전 태그와 별도로 항상 증가하는 정수 빌드를 부여한다. scripts/device.mjs의 clientVersion과 clientBuild를 함께 갱신한다. 서명 도구는 이 값과 일치하는 태그와 빌드만 허용한다. 배포된 빌드 번호를 재사용하지 않는다.
+2. 예시 명령은 `node scripts/sign-windows.mjs sign /absolute/private/windows.pem v0.1.0-alpha.3 3 normal /absolute/new-output`이다. 보안 수정은 normal 대신 security를 지정한다. 암호는 비공개 입력창에서만 받는다.
 3. GitHub 릴리스 초안에 windows-update.json과 windows-runtime.json을 함께 추가한다. 서명에는 제품, 태그, 빌드, 보안 표시, 의존성 잠금 파일과 코드 묶음의 SHA-256, 90일 만료 시각이 포함된다. 같은 태그로 재서명하지 않는다. 두 파일 검증과 Windows 실기기 시험 후 게시한다.
 4. 자동 갱신 범위는 scripts/windows-update.mjs의 고정 목록이다. 새 의존성, 새 파일 구조, 키 교체, 업데이트 실행기 변경은 별도 전체 설치본을 제공한다. 공개키 교체 시 이미 설치된 클라이언트의 수동 전환을 안내한다.
 5. 시험용 Windows 계정에서 auto, notify, manual을 전환하고 네트워크 중단, DPAPI 모의 시험 실패, MCP 재시작 후 복구를 확인한다. 실제 계정과 프로필은 사용하지 않는다. 현재 실행기와 호환되는 서버를 유지한다. 이 형식은 서버 버전을 협상하지 않는다.

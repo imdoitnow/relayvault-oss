@@ -9,7 +9,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { chromium } from "playwright";
 import { bindService, serviceBinding, serverOrigin } from "../client-origin.js";
 import { browserMcp } from "./browser-mcp.mjs";
-import { pair, deviceRequest, checkDevice } from "./device.mjs";
+import { pair, deviceRequest, checkDevice, clientReport } from "./device.mjs";
 import { runWorker, serveWorker } from "./device-worker.mjs";
 
 const script = fileURLToPath(import.meta.url);
@@ -100,7 +100,9 @@ async function main([action, host, ...extra]) {
         probe(keychain("test-" + randomUUID()));
         return true;
       }
-      return deviceRequest(command, () => keychain().getPassword());
+      return deviceRequest({ ...command, client: clientReport("macos") }, () =>
+        keychain().getPassword(),
+      );
     });
   if (action === "selftest") {
     if ((await runWorker({ op: "probe" })) !== true) throw Error();
