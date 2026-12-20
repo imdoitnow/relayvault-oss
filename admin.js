@@ -5,6 +5,7 @@ import {
   inheritedAccess,
   inheritedNames,
   serviceSummary,
+  recordClient,
 } from "./service-access.js";
 import { recordEvent, history } from "./audit.js";
 import { isIP } from "node:net";
@@ -290,7 +291,15 @@ export function adminServer(
           });
           return send(200, { login: a.login, user: a.user, pass: a.pass });
         }
-        return action === "list" ? send(200, rows) : send(403);
+        if (action !== "list") return send(403);
+        if (body.client) {
+          try {
+            recordClient(db, auth, principal, body.client, time);
+          } catch {
+            // Optional telemetry must never block an authorized list request.
+          }
+        }
+        return send(200, rows);
       }
       if (redeem) {
         if (
@@ -325,7 +334,8 @@ export function adminServer(
       }
       const tokenHeader = bearer;
       const stores = multi ? [...store] : [[undefined, store]];
-      const catalogOf = (areas) => areas.get("personal") ?? areas.values().next().value;
+      const catalogOf = (areas) =>
+        areas.get("personal") ?? areas.values().next().value;
       function paths(areas = new Map(stores)) {
         const catalog = catalogOf(areas);
         const set = new Set(catalog.folders());
@@ -575,6 +585,9 @@ export function adminServer(
                   generation: generation(),
                   changed: time,
                   lastUsed: previous?.lastUsed,
+                  ...(keepToken && previous.client
+                    ? { client: previous.client, lastSeen: previous.lastSeen }
+                    : {}),
                   recent: previous?.recent,
                   previous: grace
                     ? {
@@ -868,8 +881,10 @@ export function adminServer(
         if (!mayApprove || !mutable || !publicUrl) return send(403);
         return send(200, db.serviceHistory());
       }
-      if (action === "serviceList" && mayApprove && mutable && publicUrl)
+      if (action === "serviceList") {
+        if (!mayApprove || !mutable || !publicUrl) return send(403);
         return send(200, db.services().map(serviceSummary));
+      }
       if (action === "revokeRunner") {
         if (
           !mayApprove ||

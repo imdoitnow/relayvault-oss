@@ -14,7 +14,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { spawn } from "node:child_process";
 import { workerEnv } from "./device-worker.mjs";
-import { publicKey, baseline } from "./windows-trust.mjs";
+import { clientVersion, clientBuild as baseline } from "./device.mjs";
+import { publicKey } from "./windows-trust.mjs";
 
 export const root = fileURLToPath(new URL("../", import.meta.url));
 export const files = [
@@ -179,6 +180,14 @@ export function updater(
           '{"mode":"auto"}',
       );
       ensure(["auto", "manual", "notify"].includes(s.mode));
+      // A full install may supersede a cached runtime, including a staged one.
+      for (const field of ["active", "previous", "pending", "available"]) {
+        if (
+          s[field] &&
+          (s[field].build <= baseline || s[field].tag === clientVersion)
+        )
+          delete s[field];
+      }
       if (fn) {
         fn(s);
         db.prepare("INSERT OR REPLACE INTO settings VALUES(1,?)").run(
@@ -252,11 +261,11 @@ export function updater(
         (r) =>
           !r.draft &&
           tagPattern.test(r.tag_name) &&
-          r.assets?.some((a) => a.name === "windows-update.json"),
+          r.assets?.some((a) => a.name === "windows-update-v2.json"),
       );
       if (!release) return;
       const tag = release.tag_name;
-      const envelope = await read(base + tag + "/windows-update.json", 8192);
+      const envelope = await read(base + tag + "/windows-update-v2.json", 8192);
       const m = inspect(envelope, key, tag, clock());
       if (
         m.build <=
@@ -265,14 +274,22 @@ export function updater(
             previous.highest || 0,
             previous.pending?.build || 0,
           ) ||
-        m.build < previous.seen
-      )
+        m.build < previous.seen ||
+        m.tag === clientVersion ||
+        m.tag === previous.active?.tag ||
+        m.tag === previous.pending?.tag
+      ) {
+        edit((s) => {
+          if (s.result !== "rollback") s.result = "checked";
+        });
         return;
+      }
       if (m.build === previous.seen)
         ensure(previous.signature === hash(envelope));
       const info = { tag, build: m.build, security: m.security };
       const compatible = m.lock === lockHash(dir);
       edit((s) => {
+        s.result = "checked";
         s.seen = m.build;
         s.signature = hash(envelope);
         s.available = { ...info, compatible };
@@ -295,7 +312,7 @@ export function updater(
       )
         return;
       const payload = await read(
-        base + tag + "/windows-runtime.json",
+        base + tag + "/windows-runtime-v2.json",
         2 * 1024 * 1024,
       );
       ensure(hash(payload) === m.digest);
@@ -330,6 +347,11 @@ export function updater(
       });
       folder = undefined;
       console.error("[RelayVault] 검증 완료 · 다음 MCP 시작 시 적용");
+    } catch (error) {
+      edit((s) => {
+        s.result = "failed";
+      });
+      throw error;
     } finally {
       if (folder) rmSync(folder, { recursive: true, force: true });
       edit((s) => {
@@ -370,6 +392,7 @@ export function updater(
           if (item === initial.pending) s.previous = s.active;
           else if (item !== initial.active) delete s.previous;
           s.highest = Math.max(s.highest || 0, s.pending?.build || 0);
+          s.result = item && item === initial.pending ? "checked" : "rollback";
           s.active = item;
           delete s.pending;
         });
@@ -387,7 +410,8 @@ export function updater(
       return {
         mode: s.mode,
         configured: !!key,
-        active: s.active?.tag ?? "installed",
+        active: s.active?.tag ?? clientVersion,
+        result: s.result,
         pending: s.pending?.tag,
         available: s.available,
       };
@@ -408,8 +432,8 @@ export async function run(action, builtin) {
   if (action === "serve") {
     await u.launch(async (entry) =>
       entry
-        ? (await import(pathToFileURL(entry))).main("serve")
-        : builtin("serve"),
+        ? (await import(pathToFileURL(entry))).main("serve", u.status)
+        : builtin("serve", u.status),
     );
     u.check().catch(() =>
       console.error("[RelayVault] 자동 업데이트 확인 실패 · 현재 버전 유지"),

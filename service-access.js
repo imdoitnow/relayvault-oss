@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { approved } from "./account.js";
 
@@ -8,7 +9,7 @@ export function parseServiceHeader(header) {
   if (auth) return { id: auth[2], token: auth[1] };
 }
 
-export function authenticateService(auth, registry, now) {
+export function authenticateService(auth, registry, now, allowPrevious = true) {
   const service = registry.find((item) => item.id === auth.id);
   if (!Number.isSafeInteger(service?.until) || service.until <= now) return;
   const digest = createHash("sha256").update(auth.token).digest();
@@ -19,6 +20,7 @@ export function authenticateService(auth, registry, now) {
   if (matches(service.hash)) return service;
   const previous = service.previous;
   if (
+    allowPrevious &&
     Number.isSafeInteger(previous?.until) &&
     previous.until > now &&
     matches(previous.hash)
@@ -58,6 +60,43 @@ export function inheritedNames(db, policy, now) {
     .sort();
 }
 
+// The sender describes its own installation. This is display metadata only.
+const version = z
+  .string()
+  .regex(/^v\d{1,6}\.\d{1,6}\.\d{1,6}(?:-(?:alpha|beta|rc)\.\d{1,6})?$/);
+const clientSchema = z
+  .object({
+    platform: z.enum(["windows", "macos"]),
+    version,
+    mode: z.enum(["auto", "manual", "notify"]).optional(),
+    pending: version.optional(),
+    available: version.optional(),
+    security: z.boolean().optional(),
+    compatible: z.boolean().optional(),
+    result: z.enum(["checked", "failed", "rollback"]).optional(),
+  })
+  .strict();
+
+export function recordClient(db, auth, principal, report, time) {
+  const parsed = clientSchema.safeParse(report);
+  if (!parsed.success) return;
+  const client = parsed.data;
+  if (
+    principal.lastSeen > time - 60000 &&
+    JSON.stringify(principal.client) === JSON.stringify(client)
+  )
+    return;
+  db.transaction(() => {
+    const registry = db.services();
+    const current = authenticateService(auth, registry, time, false);
+    // A previous token in its rotation grace period must not replace the new device's report.
+    if (!current) return;
+    current.client = client;
+    current.lastSeen = time;
+    db.services(registry);
+  });
+}
+
 // Only these fields may cross the admin API boundary, including during rotation.
 export function serviceSummary({
   id,
@@ -69,13 +108,19 @@ export function serviceSummary({
   lastUsed,
   changed,
   previous,
+  client,
+  lastSeen,
 }) {
+  const parsed = clientSchema.safeParse(client);
   return {
     folders,
     all,
     lastUsed,
     changed,
     graceUntil: previous?.until,
+    ...(parsed.success && Number.isSafeInteger(lastSeen)
+      ? { client: parsed.data, lastSeen }
+      : {}),
     id,
     label,
     until,

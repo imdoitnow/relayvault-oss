@@ -1,3 +1,8 @@
+import {
+  clientReport,
+  clientVersion,
+  deviceRequest,
+} from "./scripts/device.mjs";
 import { pair } from "./scripts/windows.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -266,6 +271,32 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
   const permanent = await issue();
   writeFileSync(opt.tokenFile, bindService(permanent, vaultOrigin));
   assert.deepEqual(await listAccounts(opt), []);
+  const clientInfo = clientReport("windows", {
+    mode: "auto",
+    available: { tag: "v0.1.0-alpha.4", security: true, compatible: false },
+    result: "checked",
+  });
+  const binding = bindService(permanent, vaultOrigin);
+  const report = (client) =>
+    deviceRequest({ op: "list", client }, () => binding);
+  const revision = db.services()[0].generation;
+  assert.deepEqual(await report(clientInfo), []);
+  assert.equal(db.services()[0].generation, revision);
+  assert.equal(db.services()[0].lastSeen, time);
+  assert.equal(db.services()[0].lastUsed, undefined);
+  assert.deepEqual(await report({ ...clientInfo, hostname: "private" }), []);
+  assert.deepEqual(db.services()[0].client, clientInfo);
+  await web.click("#client-refresh");
+  await web.getByText("Windows · " + clientVersion).waitFor();
+  assert.match(await web.innerText("#client-list"), /보안 설치 필요/);
+  assert.equal(await web.inputValue("#runner-token"), permanent);
+  await web.setViewportSize({ width: 375, height: 800 });
+  assert.ok(
+    await web
+      .locator("#client-panel")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  );
+  await web.setViewportSize({ width: 1280, height: 800 });
   await web.click("#runner-close");
   await web.click("#automation");
   await web.getByText("권한 변경 · 토큰 교체").click();
@@ -294,8 +325,16 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
     (await (await owner("login", { password })).json()).token;
   let session = await sign();
   const api = async (action, data) => owner(action, data, session);
+  assert.equal((await owner("serviceList")).status, 401);
+  assert.equal((await api("serviceList", { scope: "personal" })).status, 403);
+  const statusRows = await (await api("serviceList")).json();
+  assert.deepEqual(statusRows[0].client, clientInfo);
+  assert.doesNotMatch(JSON.stringify(statusRows), /rv2_|private|hash/);
   assert.equal((await owner("serviceHistory")).status, 401);
-  assert.equal((await api("serviceHistory", { scope: "personal" })).status, 403);
+  assert.equal(
+    (await api("serviceHistory", { scope: "personal" })).status,
+    403,
+  );
   const events = await (await api("serviceHistory")).json();
   assert.equal(events[0].kind, "policy");
   assert.doesNotMatch(JSON.stringify(events), /rv2_|fixture-|https:|hash/i);
@@ -368,10 +407,11 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
   const tx = db.transaction;
   const beforeRename = db.services();
   const logBeforeRename = db.serviceHistory();
-  db.transaction = fn => tx(() => {
-    fn();
-    throw Error("simulated commit failure");
-  });
+  db.transaction = (fn) =>
+    tx(() => {
+      fn();
+      throw Error("simulated commit failure");
+    });
   const failed = await api("folder", { from: "Group", to: "Renamed" });
   db.transaction = tx;
   assert.equal(failed.status, 503);
@@ -426,6 +466,9 @@ test("service identity, folder snapshot, host MCP, rotation, expiry and removal"
     await change(await config(), { all: true, grace: true })
   ).json();
   assert.equal((await listAccounts(opt)).length, 5);
+  assert.equal(db.services()[0].client, undefined);
+  assert.equal((await report(clientInfo)).length, 5);
+  assert.equal(db.services()[0].client, undefined);
   time += 3600000;
   await assert.rejects(listAccounts(opt));
   writeFileSync(opt.tokenFile, bindService(replacement.token, vaultOrigin));

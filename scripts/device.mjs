@@ -42,8 +42,31 @@ export async function pair(open, send = fetch, wait = sleep, host) {
   }
   throw Error();
 }
+// Included in signed runtime updates, including on older bootstraps.
+export const clientVersion = "v0.1.0-alpha.3";
+export const clientBuild = 3;
+
+export function clientReport(platform, status) {
+  const info = { platform, version: clientVersion };
+  if (!status) return info;
+  const available = status.available;
+  return {
+    ...info,
+    mode: status.mode,
+    ...(status.pending ? { pending: status.pending } : {}),
+    ...(available
+      ? {
+          available: available.tag,
+          compatible: available.compatible,
+          security: available.security,
+        }
+      : {}),
+    ...(status.result ? { result: status.result } : {}),
+  };
+}
+
 export async function deviceRequest(
-  { op, account, selected, request },
+  { op, account, selected, request, client },
   load,
   channel = "chrome",
 ) {
@@ -61,7 +84,7 @@ export async function deviceRequest(
   const binding = load();
   serviceBinding(binding);
   const options = { credential: () => binding, privateChannel: channel };
-  if (op === "list") return listAccounts(options);
+  if (op === "list") return listAccounts({ ...options, client });
   return isolatedLogin(account, options, { chromium, selected, request });
 }
 

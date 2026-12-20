@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { clientVersion, clientBuild } from "./scripts/device.mjs";
 import { release } from "./scripts/sign-windows.mjs";
 import { root, updater, inspect } from "./scripts/windows-update.mjs";
 const { privateKey, publicKey } = generateKeyPairSync("ed25519");
@@ -33,7 +34,7 @@ function setup(t) {
       release(root, privateKey, env.tag, build, security, now),
     );
   };
-  env.publish(2);
+  env.publish(clientBuild + 1);
   env.u = updater(
     dir,
     pem,
@@ -41,10 +42,10 @@ function setup(t) {
       env.requests.push(url);
       if (url.includes("api.github.com"))
         return JSON.stringify([
-          { tag_name: env.tag, assets: [{ name: "windows-update.json" }] },
+          { tag_name: env.tag, assets: [{ name: "windows-update-v2.json" }] },
         ]);
-      if (url.endsWith("windows-update.json")) return env.manifest;
-      assert.ok(url.endsWith("/" + env.tag + "/windows-runtime.json"));
+      if (url.endsWith("windows-update-v2.json")) return env.manifest;
+      assert.ok(url.endsWith("/" + env.tag + "/windows-runtime-v2.json"));
       return env.runtime;
     },
     async (entry) => {
@@ -69,7 +70,7 @@ test("signed runtime is deferred to next start, coalesces checks and preserves l
     writeFileSync(join(e.dir, f), "fixture");
   await Promise.all([u.check(), u.check()]);
   assert.equal(e.requests.length, 3);
-  assert.equal(u.status().active, "installed");
+  assert.equal(u.status().active, clientVersion);
   assert.equal(u.status().pending, e.tag);
   const start = async (entry) => assert.ok(entry);
   await u.launch(start);
@@ -90,9 +91,9 @@ test("invalid signatures, wrong tag, expired metadata and modified runtime never
   assert.throws(() =>
     inspect(e.manifest, pem, e.tag, Date.now() + 91 * 86400000),
   );
-  e.manifest = e.manifest.replace("alpha.2", "alpha.3");
+  e.manifest = e.manifest.replace("alpha.", "beta.");
   await assert.rejects(e.u.check("apply"));
-  e.publish(2);
+  e.publish(clientBuild + 1);
   e.runtime += " ";
   await assert.rejects(e.u.check("apply"));
   assert.equal(e.probes, 0);
@@ -105,14 +106,14 @@ test("manual, notify, explicit apply and incompatible dependency policy", async 
   await u.check();
   assert.equal(e.requests.length, 0);
   u.mode("notify");
-  e.publish(3, true);
+  e.publish(clientBuild + 2, true);
   await u.check();
   assert.equal(e.requests.length, 2);
   assert.equal(u.status().available.security, true);
   assert.ok(e.notified);
   await u.check("apply");
   assert.equal(u.status().pending, e.tag);
-  e.publish(4);
+  e.publish(clientBuild + 3);
   writeFileSync(join(e.dir, "package-lock.json"), "{}");
   await u.check("apply");
   assert.equal(u.status().available.compatible, false);
@@ -130,7 +131,7 @@ test("probe failure, startup failure, replay and local damage recover safely", a
   await u.launch(async (entry) => {
     first = entry;
   });
-  e.publish(4);
+  e.publish(clientBuild + 3);
   await u.check("apply");
   const attempts = [];
   await u.launch(async (entry) => {
@@ -138,13 +139,14 @@ test("probe failure, startup failure, replay and local damage recover safely", a
     if (entry !== first) throw Error("startup");
   });
   assert.equal(attempts.length, 2);
-  assert.equal(u.status().active, "v0.1.0-alpha.2");
-  e.publish(3);
+  assert.equal(u.status().result, "rollback");
+  assert.equal(u.status().active, "v0.1.0-alpha." + (clientBuild + 1));
+  e.publish(clientBuild + 2);
   await u.check("apply");
   assert.equal(u.status().pending, undefined);
   writeFileSync(first, "tampered");
   await u.launch(async (entry) => assert.equal(entry, null));
-  assert.equal(u.status().active, "installed");
+  assert.equal(u.status().active, clientVersion);
 });
 
 test("manual mode cancels unattended activation, later explicit apply still works", async (t) => {
@@ -177,4 +179,23 @@ test("offline and unprovisioned clients keep the installed runtime", async (t) =
   e.advance();
   await assert.rejects(u.check());
   assert.equal(calls, 2);
+});
+
+test("installed build, same tag and older releases never fetch a runtime", async (t) => {
+  const e = setup(t);
+  for (const build of [clientBuild - 1, clientBuild, clientBuild + 1]) {
+    e.publish(build);
+    if (build > clientBuild) {
+      e.tag = clientVersion;
+      Object.assign(
+        e,
+        release(root, privateKey, clientVersion, build, false, e.clock()),
+      );
+    }
+    await e.u.check("apply");
+    assert.equal(e.u.status().pending, undefined);
+    assert.equal(e.u.status().active, clientVersion);
+  }
+  assert.equal(e.requests.length, 6);
+  assert.equal(e.probes, 0);
 });
