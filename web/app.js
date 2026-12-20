@@ -1516,6 +1516,19 @@ function renderClients(rows) {
       ),
       element("small", "마지막 보고 · " + formatTime(s.lastSeen)),
     );
+    if (s.transition) {
+      const { platform, version, at } = s.transition;
+      const history = element("details", "");
+      history.append(
+        element("summary", "직전 버전 보고"),
+        element(
+          "small",
+          (platform === "windows" ? "Windows" : "macOS") + " · " + version,
+        ),
+        element("small", "버전 변경 감지 · " + formatTime(at)),
+      );
+      client.append(history);
+    }
     const update = element("div", "");
     const flags = [];
     if (c?.result === "rollback") flags.push("이전 버전 복구");

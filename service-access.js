@@ -77,6 +77,15 @@ const clientSchema = z
   })
   .strict();
 
+// Keep only the last observed transition, never a device identifier.
+const transitionSchema = z
+  .object({
+    platform: clientSchema.shape.platform,
+    version,
+    at: z.number().int().min(0).max(8640000000000000),
+  })
+  .strict();
+
 export function recordClient(db, auth, principal, report, time) {
   const parsed = clientSchema.safeParse(report);
   if (!parsed.success) return;
@@ -91,6 +100,18 @@ export function recordClient(db, auth, principal, report, time) {
     const current = authenticateService(auth, registry, time, false);
     // A previous token in its rotation grace period must not replace the new device's report.
     if (!current) return;
+    const prior = clientSchema.safeParse(current.client);
+    if (
+      prior.success &&
+      (prior.data.platform !== client.platform ||
+        prior.data.version !== client.version)
+    ) {
+      current.transition = {
+        platform: prior.data.platform,
+        version: prior.data.version,
+        at: time,
+      };
+    }
     current.client = client;
     current.lastSeen = time;
     db.services(registry);
@@ -110,8 +131,10 @@ export function serviceSummary({
   previous,
   client,
   lastSeen,
+  transition,
 }) {
   const parsed = clientSchema.safeParse(client);
+  const change = transitionSchema.safeParse(transition);
   return {
     folders,
     all,
@@ -119,7 +142,13 @@ export function serviceSummary({
     changed,
     graceUntil: previous?.until,
     ...(parsed.success && Number.isSafeInteger(lastSeen)
-      ? { client: parsed.data, lastSeen }
+      ? {
+          client: parsed.data,
+          lastSeen,
+          ...(change.success && change.data.at <= lastSeen
+            ? { transition: change.data }
+            : {}),
+        }
       : {}),
     id,
     label,
