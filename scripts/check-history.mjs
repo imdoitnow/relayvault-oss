@@ -21,6 +21,15 @@ const patterns = {
   credentialUrl: /https?:\/\/[^\s/@:]+:[^\s/@]+@/i,
   bearer: /\bBearer\s+[\w.-]{24,}/i,
 };
+// Reviewed demo captures only. Changed bytes require a new review.
+const reviewedMedia = new Set([
+  "72e7152c976eb4819c8c955d3764062f6550f57c", // docs/media/login.gif
+  "45b85f000b386d5221a44d6337d280267df44b9e", // docs/media/login.mp4
+  "e600d05a3092cb2fdc42262e3267d81025236271", // docs/media/qa-en.gif
+  "84f94252f45ac69acced4d1913e37cabcd11feb1", // docs/media/qa-en.mp4
+  "27ee62d76f57a81724d2d2f0466e386543e483da", // docs/media/qa-ko.gif
+  "40f8161aa35e3bdd4ec734b01930242302b4fdc7", // docs/media/qa-ko.mp4
+]);
 const paths = new Set();
 for (const rev of revisions) {
   for (const path of git("ls-tree", "-rz", "--name-only", rev).split("\0")) {
@@ -40,7 +49,7 @@ for (const oid of objects) {
       flags++;
     }
   }
-  if (content.includes("\0")) {
+  if (content.includes("\0") && !reviewedMedia.has(oid)) {
     console.error("binary review", oid.slice(0, 12));
     flags++;
   }

@@ -4,11 +4,29 @@
 
 **[v0.1.0-beta.2](https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.2) · Test accounts only.**
 
+**How can an AI agent test a page as both a member and an admin without asking me to paste passwords into chat?**
+
+I’m not a developer. When I started using AI for QA, I kept stopping to sign in with different accounts. Some passwords didn’t belong in a chat history. I built RelayVault so I could ask the agent to switch roles by name.
+
 RelayVault is a self-hosted vault for browser agents such as Codex. An operator approves a device, a test account and a login origin. The agent requests sign-in by account alias over MCP. The login worker handles the password. The MCP response reports form submission without returning the password to the model.
 
-For example, a QA engineer can grant Codex access to one test account and ask it to check the signed-in workspace. Codex must verify the account in the browser and sign out afterward. Revoking access does not end an existing website session.
-
 [Offline simulation](Try-RelayVault.html) (download and open locally, Korean UI) · [Trust boundaries](#trust-boundaries)
+
+![Member and admin sign-ins in separate Chrome sessions](docs/media/qa-en.gif)
+
+[Watch the 60-second demo](docs/media/qa-en.mp4) · [한국어 영상](docs/media/qa-ko.mp4) · [MCP response walkthrough · 32 seconds](docs/media/login.mp4)
+
+See which role can open User management on a sample site. The chat is illustrative. The console and Chrome captures come from a real RelayVault test run using MCP.
+
+| Task | Manual sign-in | With RelayVault |
+| --- | --- | --- |
+| Switch roles | Sign in for each account | Request an approved alias such as `member` |
+| Enter a password | Type it or use autofill | The login worker fills the form |
+| Check the result | Verify the account on the site | After `submitted`, verify the account in the browser |
+
+The server and worker handle plaintext passwords. There has been no independent security audit. Sign out of each session after testing. Revoking access may leave existing sessions active.
+
+**How do you handle multiple test accounts today?** [Share what worked or where you got stuck](https://github.com/imdoitnow/relayvault-oss/issues/new?template=feedback.md). Issues are public. Omit account details and logs. [Report security concerns privately](SECURITY.md).
 
 ## Windows quick start
 
