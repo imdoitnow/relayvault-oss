@@ -83,6 +83,7 @@ globalThis.fetch=async(url,init)=>{
       arguments: { account: alias },
     });
     const { browser } = JSON.parse(prep.content[0].text);
+    assert.equal(browser.mode, "auto");
     const path = browser.userDataDir;
     assert.ok(path.startsWith(dir + "/"));
     assert.ok(browser.chromiumSandbox);
@@ -120,6 +121,8 @@ globalThis.fetch=async(url,init)=>{
     assert.deepEqual(JSON.parse(result.content[0].text), {
       account: alias,
       status: "submitted",
+      verification: "required",
+      flow: "form",
     });
     assert.doesNotMatch(JSON.stringify(result), /fixture-only|rv2_|devtools/i);
     await page.waitForURL("https://fixture.example/home", { timeout: 5000 });

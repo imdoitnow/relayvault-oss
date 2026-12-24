@@ -100,17 +100,58 @@ test("mobile admin login, CRUD, search and logout invalidate access", async (t) 
   const login = page.waitForResponse(url + "/api");
   await click("로그인");
   const { token } = await (await login).json();
+  const requests = [];
+  page.on("request", (req) =>
+    requests.push(req.url() + (req.postData() ?? "")),
+  );
+  const suggestion = page.locator("#service-suggestion");
+  const loginUrl = page.locator('#editor [name="login"]');
+  const serviceUrl = page.locator('#editor [name="serviceUrl"]');
+  const authUrl =
+    "https://example.org/login?client_id=test&response_type=code&state=never-post&redirect_uri=";
   await click("＋ 계정 등록");
+  await loginUrl.fill(
+    authUrl +
+      encodeURIComponent("https://app.example.org/") +
+      "&client_id=ambiguous",
+  );
+  assert.ok(await suggestion.isHidden());
+  for (const invalid of [
+    "http://app.example.org/",
+    "https://user@app.example.org/",
+    "https://127.0.0.1/",
+    "https://app.example.org:8443/",
+  ]) {
+    await loginUrl.fill(authUrl + encodeURIComponent(invalid));
+    assert.ok(await suggestion.isHidden());
+  }
+  await loginUrl.fill(
+    authUrl + encodeURIComponent("https://app.example.org/finish"),
+  );
+  assert.match(await suggestion.innerText(), /https:\/\/app\.example\.org\//);
+  assert.equal(await serviceUrl.inputValue(), "");
+  assert.equal(await loginUrl.inputValue(), "https://example.org/login");
+  await loginUrl.fill("https://other.example.org/");
+  assert.ok(await suggestion.isHidden());
+  await page.click("#cancel");
+  await click("＋ 계정 등록");
+  await loginUrl.fill(
+    authUrl + encodeURIComponent("https://app.example.org/finish"),
+  );
+  await click("이 주소 사용");
+  assert.equal(await serviceUrl.inputValue(), "https://app.example.org/");
+  assert.ok(await suggestion.isHidden());
+  assert.equal(requests.length, 0);
   for (const [name, value] of Object.entries({
     name: "qa",
-    serviceUrl: "https://app.example.org/",
-    login: "https://example.org/login",
     user: "tester",
     pass: "test-only",
   }))
     await page.fill('input[name="' + name + '"]', value);
   await click("저장");
   await page.getByText("example.org", { exact: true }).waitFor();
+  assert.doesNotMatch(JSON.stringify(requests), /never-post|redirect_uri/);
+  assert.equal(db.get("qa").account.serviceUrl, "https://app.example.org/");
   assert.ok(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -140,6 +181,10 @@ test("mobile admin login, CRUD, search and logout invalidate access", async (t) 
   await page.locator("#list").getByText("회사/제품", { exact: true }).waitFor();
   await page.locator("#tree button").filter({ hasText: "전체 계정" }).click();
   await click("같은 사이트 추가");
+  assert.equal(await serviceUrl.inputValue(), "");
+  assert.ok(await suggestion.isVisible());
+  await click("이 주소 사용");
+  assert.equal(await serviceUrl.inputValue(), "https://app.example.org/");
   assert.equal(await page.inputValue("#account-folder"), "회사/제품");
   assert.equal(
     await page.inputValue("input[name=login]"),
@@ -158,6 +203,12 @@ test("mobile admin login, CRUD, search and logout invalidate access", async (t) 
   await click("저장");
   await page.locator("#editor").waitFor({ state: "hidden" });
   assert.equal(db.get("qa").account.autofill, true);
+  await click("수정");
+  await page.fill("input[name=user]", "");
+  await page.fill("input[name=pass]", "test-only");
+  await click("저장");
+  await page.locator("#editor").waitFor({ state: "hidden" });
+  assert.equal(db.get("qa").account.user, "");
   await click("삭제");
   await click("삭제 확인");
   await page.getByText(/등록된 계정이 없습니다/).waitFor();

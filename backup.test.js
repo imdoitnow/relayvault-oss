@@ -66,7 +66,14 @@ function fixture(t, scope) {
     audit: { events: [{ at: 1, source: "web", kind: "reset" }] },
     loginPaused: true,
   });
-  db.save("second", { ...account, user: "another-user" });
+  db.save("second", {
+    autofill: true,
+    login: account.login,
+    target: account.login,
+    content: "autofill",
+    user: "",
+    pass: account.pass,
+  });
   db.close();
   return {
     env,
@@ -110,7 +117,7 @@ test("restore scoped accounts after loss of all original files, without cookies"
     });
     assert.deepEqual(restored.services(), []);
     assert.deepEqual(restored.serviceHistory(), []);
-    assert.equal(restored.get("second").account.user, "another-user");
+    assert.equal(restored.get("second").account.user, "");
   } finally {
     restored.close();
   }

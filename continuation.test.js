@@ -36,6 +36,8 @@ test("authorization continuation rejects mutated clients, scope, callbacks, stat
     b.replace("work.example.net", "evil.example.net"),
     b.replace("finish", "other"),
     b.replace("S256", "plain"),
+    b + "&response_mode=form_post",
+    b.replace(/code_challenge=[^&]+/, "code_challenge=invalid"),
   ])
     assert.throws(() => bindRequest(a, value, policy));
   const target = serviceUrl + "finish?code=one&state=" + binding.state;
@@ -126,7 +128,13 @@ test("two background work browsers keep their own PKCE verifier and SPA sessions
       if (req.url() === serviceUrl + "home")
         return route.fulfill({
           contentType: "text/html",
-          body: '<p></p><script>document.querySelector("p").textContent=localStorage.getItem("role")</script>',
+          body: `<p></p><button>Sign out</button><script>
+          document.querySelector("p").textContent=localStorage.getItem("role") || "guest";
+          document.querySelector("button").onclick=()=>{
+            localStorage.removeItem("role");
+            sessionStorage.removeItem("verifier");
+          };
+          </script>`,
         });
       return route.abort();
     });
@@ -174,5 +182,14 @@ test("two background work browsers keep their own PKCE verifier and SPA sessions
   for (const i of [0, 1, 0]) {
     await pages[i].reload();
     assert.equal(await pages[i].innerText("p"), ["manager", "member"][i]);
+  }
+  for (const [index, page] of pages.entries()) {
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.reload();
+    assert.equal(await page.innerText("p"), "guest");
+    if (index === 0) {
+      await pages[1].reload();
+      assert.equal(await pages[1].innerText("p"), "member");
+    }
   }
 });

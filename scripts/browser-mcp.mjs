@@ -20,6 +20,7 @@ import { exchange, isolatedLogin } from "../isolated.js";
 import { serviceOrigin } from "../account.js";
 import { egoConfig, runEgo } from "./ego.mjs";
 import { continueInBrowser } from "../continuation.js";
+import { checkChallenge } from "../web-login.js";
 import { alias, createMcp } from "../mcp.js";
 
 function unsafe(stat) {
@@ -68,7 +69,7 @@ export function browserMcp(root, options) {
         ? exchange("/accounts", options.socket)
         : listAccounts(options);
   const pending = new Map();
-  const prepare = (account, mode = "cdp", selected) => {
+  const prepare = (account, mode = "auto", selected) => {
     pending.delete(account);
     if (!isAbsolute(root)) throw Error();
     privateDir(root);
@@ -80,6 +81,7 @@ export function browserMcp(root, options) {
     };
     if (
       mode !== "cdp" &&
+      mode !== "auto" &&
       (!selected.serviceUrl ||
         new URL(selected.loginUrl).origin ===
           new URL(selected.serviceUrl).origin)
@@ -137,7 +139,7 @@ export function browserMcp(root, options) {
       chromiumSandbox: true,
       instructions:
         "Use a sandboxed Chromium-compatible work browser (Chrome, Edge or Playwright Chromium). Background/headless is supported. " +
-        "Use Playwright chromium.launchPersistentContext with this new private directory (0700) and args. Keep exactly one empty about:blank tab. Call login for this alias, then keep controlling the same page. Close and remove only this disposable profile when finished.",
+        "Use Playwright chromium.launchPersistentContext with this new private directory (0700) and args. Keep exactly one empty about:blank tab. Call login once for this alias. Verify the expected account and workspace in that tab before acting. Stop if uncertain. Close and remove only this disposable profile when finished.",
     };
   };
   return createMcp(
@@ -156,17 +158,40 @@ export function browserMcp(root, options) {
         job.serviceUrl !== selected.serviceUrl
       )
         throw Error();
-      const authenticate = (request) =>
-        options.worker
-          ? options.worker({ op: "login", account, selected, request })
-          : options.isolated
-            ? exchange("/continue/" + account, options.socket, request)
-            : isolatedLogin(account, options, { chromium, request, selected });
+      const authenticate = (request) => {
+        const auto =
+          job.mode === "auto" && !!selected.serviceUrl && request === undefined;
+        if (options.worker)
+          return options.worker({
+            op: "login",
+            account,
+            selected,
+            request,
+            auto,
+          });
+        if (options.isolated) {
+          const op =
+            request !== undefined ? "continue" : auto ? "auto" : "login";
+          return exchange(
+            "/" + op + "/" + account,
+            options.socket,
+            request,
+            selected,
+          );
+        }
+        return isolatedLogin(account, options, {
+          chromium,
+          request,
+          selected,
+          auto,
+        });
+      };
       if (job.mode === "ego" || job.mode === "ego-sequential") {
         pending.delete(account);
         if (job.mode === "ego-sequential" && signedOutConfirmed !== true)
           throw Object.assign(Error(), { stage: "signed-out-check" });
-        return runEgo(job.config, job.name, selected, authenticate, root);
+        await runEgo(job.config, job.name, selected, authenticate, root);
+        return "oauth";
       }
       const profile = job.profile;
       privateDir(profile);
@@ -195,21 +220,33 @@ export function browserMcp(root, options) {
           flag: "wx",
           mode: 0o600,
         });
-        if (job.mode === "oauth")
-          return await continueInBrowser(pages[0], selected, authenticate);
-        if (options.worker || options.isolated || options.windows) {
-          const { origin, cookies } = options.worker
-            ? await options.worker({ op: "login", account, selected })
-            : options.windows
-              ? await isolatedLogin(account, options, { chromium })
-              : await exchange("/login/" + account, options.socket);
+        const page = pages[0];
+        if (
+          !options.worker &&
+          !options.isolated &&
+          !options.windows &&
+          (job.mode === "cdp" || !selected.serviceUrl)
+        ) {
+          await login(page, account, options);
+          return "form";
+        }
+        const destination = selected.serviceUrl
+          ? serviceOrigin(selected.serviceUrl)
+          : new URL(selected.loginUrl).origin;
+        const result = job.mode === "oauth" ? null : await authenticate();
+        const continuation =
+          job.mode === "oauth" ||
+          (job.mode === "auto" && result?.next === "oauth");
+        if (continuation) {
+          await continueInBrowser(page, selected, authenticate);
+        } else {
+          const { origin, cookies } = result;
           if (
-            (selected.serviceUrl
-              ? serviceOrigin(selected.serviceUrl)
-              : new URL(selected.loginUrl).origin) !== origin ||
-            !origin.startsWith("https://")
+            origin !== destination ||
+            !origin.startsWith("https://") ||
+            !cookies?.length
           )
-            throw Error();
+            throw Object.assign(Error(), { stage: "session" });
           await contexts[0].addCookies(
             cookies.map(({ name, value, sameSite }) => ({
               name,
@@ -221,11 +258,21 @@ export function browserMcp(root, options) {
               httpOnly: true,
             })),
           );
-          await pages[0].goto(origin + "/", {
+          const response = await page.goto(origin + "/", {
             waitUntil: "domcontentloaded",
             timeout: 12000,
           });
-        } else await login(pages[0], account, options);
+          if (!response?.ok())
+            throw Object.assign(Error(), { stage: "handoff" });
+        }
+        // These checks can rule out a session, never attest to the user's identity.
+        await checkChallenge(page);
+        if (
+          new URL(page.url()).origin !== destination ||
+          (await page.locator('input[type="password"]:visible').count())
+        )
+          throw Object.assign(Error(), { stage: "session" });
+        return continuation ? "oauth" : "cookies";
       } finally {
         // For a CDP attachment close disconnects this client only.
         await browser.close();

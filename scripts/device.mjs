@@ -43,8 +43,8 @@ export async function pair(open, send = fetch, wait = sleep, host) {
   throw Error();
 }
 // Included in signed runtime updates, including on older bootstraps.
-export const clientVersion = "v0.1.0-beta.2";
-export const clientBuild = 7;
+export const clientVersion = "v0.1.0-beta.3";
+export const clientBuild = 8;
 
 export function clientReport(platform, status) {
   const info = { platform, version: clientVersion };
@@ -71,7 +71,7 @@ export function clientReport(platform, status) {
 }
 
 export async function deviceRequest(
-  { op, account, selected, request, client },
+  { op, account, selected, request, client, auto = false },
   load,
   channel = "chrome",
 ) {
@@ -82,6 +82,8 @@ export async function deviceRequest(
       !/^[a-zA-Z0-9_-]{1,64}$/.test(account) ||
       !selected?.loginUrl ||
       selected.account !== account ||
+      typeof auto !== "boolean" ||
+      (auto && request !== undefined) ||
       (request !== undefined &&
         (typeof request !== "string" || !request || request.length > 8192)))
   )
@@ -90,7 +92,7 @@ export async function deviceRequest(
   serviceBinding(binding);
   const options = { credential: () => binding, privateChannel: channel };
   if (op === "list") return listAccounts({ ...options, client });
-  return isolatedLogin(account, options, { chromium, selected, request });
+  return isolatedLogin(account, options, { chromium, selected, request, auto });
 }
 
 export async function checkDevice(script) {

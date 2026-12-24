@@ -11,6 +11,7 @@ import {
 import { isAbsolute, dirname } from "node:path";
 import { serviceBinding } from "./client-origin.js";
 import { loginForm } from "./extension/form.js";
+import { checkChallenge, webSession } from "./web-login.js";
 
 const contexts = new WeakMap();
 const denied = () =>
@@ -186,8 +187,8 @@ export async function privateWebLogin(
   options,
   send,
   request,
+  auto,
 ) {
-  const { webSession } = await import("./web-login.js");
   const session = await webSession(
     browser,
     loginUrl,
@@ -195,6 +196,7 @@ export async function privateWebLogin(
     () => query(account, "login", { ...options, loginUrl, serviceUrl }),
     send,
     request,
+    auto,
   );
   const current = await inspectAccount(account, options);
   if (current.loginUrl !== loginUrl || current.serviceUrl !== serviceUrl)
@@ -210,6 +212,7 @@ export async function login(page, account, options) {
     const { loginUrl, serviceUrl } = await inspectAccount(account, options);
     if (page.url() === "about:blank")
       await page.goto(loginUrl, { waitUntil: "domcontentloaded" });
+    await checkChallenge(page);
     if (
       page.url() !== loginUrl ||
       !(await page.evaluate(loginForm, { expected: loginUrl }))
@@ -227,7 +230,8 @@ export async function login(page, account, options) {
     )
       throw denied();
     return { account, status: "submitted" };
-  } catch {
+  } catch (error) {
+    if (error?.stage === "additional-auth") throw error;
     throw denied();
   }
 }

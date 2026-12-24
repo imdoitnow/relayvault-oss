@@ -235,10 +235,7 @@
               required
               placeholder="https://example.org/login"
           /></label>
-          <p>
-            아이디와 비밀번호를 입력할 HTTPS 주소입니다. 쿼리와 해시는
-            제외하세요.
-          </p>
+          <p>비밀번호를 입력할 사이트의 HTTPS 로그인 시작 주소입니다. 쿼리와 해시는 제외하세요.</p>
           <label
             >서비스 주소 · 선택<input
               type="url"
@@ -246,15 +243,23 @@
               maxlength="512"
               placeholder="https://app.example.org/"
           /></label>
+          <div id="service-suggestion" hidden aria-live="polite">
+            <p></p>
+            <button type="button">이 주소 사용</button>
+          </div>
           <p>
-            격리 브라우저에서 자바스크립트 로그인을 사용하려면 로그인 후 이용할
-            사이트의 HTTPS 루트 주소를 입력하세요. 비밀번호는 로그인 호스트에만
-            입력됩니다. 비우면 표준 POST 양식만 허용합니다.
+            로그인 후 이용할 사이트의 HTTPS 루트 주소입니다. 등록하면 격리
+            브라우저에서 두 주소의 스크립트를 허용하고 로그인 방식을 자동으로
+            선택합니다. 비우면 표준 POST 양식만 허용합니다.
           </p>
           <label
-            ><span id="user-label">사이트 아이디</span
-            ><input name="user" required
+            ><span id="user-label">사이트 아이디 · 선택</span
+            ><input name="user"
           /></label>
+          <p>
+            비밀번호만 입력하는 사이트는 아이디를 비워 두세요. 사이트에서
+            현재 비밀번호용으로 표시한 입력란만 지원합니다.
+          </p>
           <label
             ><span id="pass-label">사이트 비밀번호</span
             ><input type="password" name="pass" autocomplete="new-password"

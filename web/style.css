@@ -421,6 +421,15 @@ p:empty {
 #editor [hidden] {
   display: none;
 }
+#service-suggestion {
+  padding: 12px;
+  border-left: 3px solid #00786c;
+  background: #eef8f7;
+  overflow-wrap: anywhere;
+}
+#service-suggestion p {
+  margin: 0 0 8px;
+}
 
 #fill-dialog [hidden] {
   display: none;

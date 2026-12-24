@@ -6,11 +6,11 @@
 
 ## 기존 HTTPS 볼트에 연결하기 · 권장
 
-**[beta.2](https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.2) 다운로드** · [RelayVault-Connect.zip](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.2/RelayVault-Connect.zip) · [SHA256SUMS](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.2/SHA256SUMS)
+**[beta.3](https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.3) 다운로드** · [RelayVault-Connect.zip](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.3/RelayVault-Connect.zip) · [SHA256SUMS](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.3/SHA256SUMS)
 
 ### Codex에 그대로 보내는 요청
 
-> 다음 릴리스에서 RelayVault-Connect.zip과 SHA256SUMS를 받아 파일을 검증하고 이 PC의 Codex를 기존 HTTPS 볼트에 연결해 줘. 먼저 기존 연결과 Node.js 24, Codex CLI, Chrome 또는 Edge를 확인해 줘. 기존 등록은 덮어쓰지 마. 새 연결이 필요하면 Connect-RelayVault.cmd 창을 열어 줘. 주소 입력과 기기 승인은 내가 직접 할게. 완료 후 허용 계정 수만 확인해 줘. https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.2
+> 다음 릴리스에서 RelayVault-Connect.zip과 SHA256SUMS를 받아 파일을 검증하고 이 PC의 Codex를 기존 HTTPS 볼트에 연결해 줘. 먼저 기존 연결과 Node.js 24, Codex CLI, Chrome 또는 Edge를 확인해 줘. 기존 등록은 덮어쓰지 마. 새 연결이 필요하면 Connect-RelayVault.cmd 창을 열어 줘. 주소 입력과 기기 승인은 내가 직접 할게. 완료 후 허용 계정 수만 확인해 줘. https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.3
 
 ### 직접 연결하기
 
@@ -26,7 +26,7 @@ Windows x64에 Node.js 24, Codex CLI 및 Chrome 또는 Edge가 있는 경우 사
 beta.2부터 연결 완료와 상태 확인, ZIP 제거 확인 화면에 **서비스 계정 이름 · 12자리 ID**를 표시합니다. 예를 들어 `업무 노트북 · 0123456789ab`라면 관리 화면의 **서비스 계정 · 토큰 → 등록된 서비스 계정 및 토큰**에서 같은 ID를 찾으세요. 기기 이름은 승인할 때 직접 입력한 이름이며 Windows 컴퓨터 이름과 다를 수 있습니다. 8자리 승인 코드와 12자리 ID는 용도가 다릅니다.
 
 - 압축을 푼 폴더에서 `node scripts/windows.mjs identity`로 다시 확인할 수 있습니다. 통합 관리 창은 **원격 볼트 → 연결 진단**과 연결 해제 확인창에 표시합니다.
-- beta.2 서버는 인증된 기기에 자기 이름과 공개 ID만 제공합니다. 계정 권한이 0개여도 표시됩니다. 서버와 클라이언트를 모두 갱신해야 이름을 확인할 수 있습니다. 런타임 자동 갱신만으로 기존 설치 파일이나 명령 파일이 바뀌지는 않습니다.
+- beta.2 이상 서버는 인증된 기기에 자기 이름과 공개 ID만 제공합니다. 계정 권한이 0개여도 표시됩니다. 서버와 클라이언트를 모두 갱신해야 이름을 확인할 수 있습니다. 런타임 자동 갱신만으로 기존 설치 파일이나 명령 파일이 바뀌지는 않습니다.
 - 오프라인이거나 폐기된 뒤에는 같은 서버·ID에 대해 Windows DPAPI로 저장한 이름을 **마지막 확인**으로 표시합니다. 구형 서버 등에서 확인한 이름이 없으면 ID만 대조하세요. 이 표시는 현재 권한을 보증하지 않습니다. 일치하는 ID가 없으면 다른 기기를 폐기하지 마세요.
 
 ### 원격 연결 해제와 완전 제거
@@ -86,11 +86,13 @@ MCP는 조회와 인증 요청마다 별도 실행기를 시작합니다. 기기
 
 [로그인 주소와 서비스 주소 설정](web-login.ko.md)을 먼저 확인한다. Windows에서 사이트별 코드나 CSS 선택자를 등록할 필요는 없다.
 
-- 별칭마다 prepare_login과 login을 한 번씩 호출하고 준비한 Chrome을 유지한다. 첫 계정으로 돌아갈 때는 첫 창을 다시 사용한다. 같은 프로필에 다른 계정을 로그인하지 않는다.
+- beta.3부터 `prepare_login`에 계정 별칭만 전달하면 [로그인 경로](browser-login.ko.md)를 자동으로 선택한다. 별칭마다 `login`을 한 번만 호출하고 준비한 Chrome을 유지한다. 첫 계정으로 돌아갈 때는 첫 창을 다시 사용한다. 같은 프로필에 다른 계정을 로그인하지 않는다.
 - submitted는 로그인 성공을 보증하지 않는다. 로그인해야 보이는 프로필과 권한을 확인한다. 공개 메뉴가 보이는 것만으로 성공을 판단하지 않는다. 자동 재시도는 하지 않는다.
 - 실패 단계는 form(화면·입력란 검사), grant(볼트 권한 확인), submit(입력·제출), routing(이동 정책·전송 오류), rejected(사이트 HTTP 오류), callback(인증 후 서비스 복귀), session(전달 가능한 쿠키 검사)으로 구분한다. 브라우저 저장소 전체나 비밀번호를 복사하지 않는다.
 
 ## 서명된 자동 업데이트
+
+기존 원격 연결은 자동 모드에서 MCP를 시작할 때 새 버전을 확인합니다. 마지막 확인 후 6시간이 지나야 다시 확인합니다. 서명과 자체 검사를 통과한 버전은 그다음 MCP 시작 시 적용됩니다. `update status`에서 `pending`은 적용 대기, `active`는 현재 버전입니다. PowerShell 또는 DPAPI 자체 검사에 실패하면 기존 버전을 유지합니다. 서버와 PC 단독 모드는 별도로 갱신합니다.
 
 **alpha.3 키 전환** · alpha.2 이전 및 alpha.2 설치본은 기존 서명키와 자동 업데이트 경로가 다릅니다. 공식 alpha.3 이상 전체 설치본으로 한 번 갱신하고 Codex를 재시작하세요. 기존 설치 위치와 기기 설정을 유지하세요.
 

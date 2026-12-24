@@ -29,7 +29,7 @@ const record = z.object({
   login: field,
   target: field,
   content: field,
-  user: field,
+  user: z.union([field, z.literal("")]),
   pass: z.string().max(4096),
 });
 function deviceLabel(agent = "") {

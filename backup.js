@@ -38,7 +38,7 @@ const entry = z
         serviceUrl: z.string().max(512).optional(),
         target: z.string().min(1),
         content: z.string().min(1),
-        user: z.string().min(1),
+        user: z.string(),
         pass: z.string().min(1),
         sessionHours: sessionHours.optional(),
         pages: extraPages.optional(),
@@ -63,6 +63,7 @@ function validate(data, scope) {
   for (const { name, account } of parsed.entries) {
     if (names.has(name)) throw Error("Duplicate alias");
     names.add(name);
+    if (!account.user && !account.autofill) throw Error("Missing username");
     site(account);
   }
   return parsed;

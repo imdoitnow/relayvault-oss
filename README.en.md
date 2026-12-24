@@ -2,7 +2,7 @@
 
 [한국어](README.md) · [MIT license](LICENSE) · [Report a security issue](SECURITY.md)
 
-**[v0.1.0-beta.2](https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.2) · Test accounts only.**
+**[v0.1.0-beta.3](https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.3) · Test accounts only.**
 
 **How can an AI agent test a page as both a member and an admin without asking me to paste passwords into chat?**
 
@@ -30,13 +30,15 @@ The server and worker handle plaintext passwords. There has been no independent 
 
 ## Windows quick start
 
-**For an existing HTTPS vault, use [RelayVault-Connect.zip](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.2/RelayVault-Connect.zip).** Skip installation if this PC is already connected.
+**For an existing HTTPS vault, use [RelayVault-Connect.zip](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.3/RelayVault-Connect.zip).** Skip installation if this PC is already connected.
+
+**Already connected?** Give the agent the account alias. On supported sites, RelayVault selects the sign-in flow before submitting the password. With automatic updates enabled, the verified runtime takes effect the next time the MCP server starts.
 
 1. On Windows x64, check for Node.js 24, Codex CLI and Chrome or Edge.
-2. Verify the download against [SHA256SUMS](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.2/SHA256SUMS). Extract it to your home directory, run `RelayVault-Connect\Connect-RelayVault.cmd` and keep the folder in place.
+2. Verify the download against [SHA256SUMS](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.3/SHA256SUMS). Extract it to your home directory, run `RelayVault-Connect\Connect-RelayVault.cmd` and keep the folder in place.
 3. Enter your administrator’s HTTPS vault address, approve the device in your browser, grant access to the required test accounts and restart Codex.
 
-Use [RelayVault-Setup.exe](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.2/RelayVault-Setup.exe) for the [experimental standalone PC vault](docs/windows-service.ko.md) (Korean guide). Installing the local service requires administrator approval. The EXE also bundles Node.js for PCs without Node.js 24. Choose **새 기기 연결** (Connect a new device) for remote access only.
+Use [RelayVault-Setup.exe](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.3/RelayVault-Setup.exe) for the [experimental standalone PC vault](docs/windows-service.ko.md) (Korean guide). Installing the local service requires administrator approval. The EXE also bundles Node.js for PCs without Node.js 24. Choose **새 기기 연결** (Connect a new device) for remote access only.
 
 ## Try it locally
 

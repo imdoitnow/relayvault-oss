@@ -2,7 +2,7 @@
 
 기존 HTTPS 볼트에 연결할 때는 [원격 연결 전용 ZIP](windows.ko.md)을 권장합니다. 이미 연결했다면 재설치할 필요가 없습니다.
 
-[RelayVault-Setup.exe](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.2/RelayVault-Setup.exe)은 Windows 로그인 하나로 PC에 볼트를 만들 수 있는 **실험용 설치본**입니다. Node.js가 포함되어 있어 Node.js 24가 없는 PC의 원격 연결에도 사용할 수 있습니다. [체크섬](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.2/SHA256SUMS)을 확인하세요. 디지털 서명이 없으며 격리된 시험 PC와 테스트 계정에만 사용하세요.
+[RelayVault-Setup.exe](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.3/RelayVault-Setup.exe)은 Windows 로그인 하나로 PC에 볼트를 만들 수 있는 **실험용 설치본**입니다. Node.js가 포함되어 있어 Node.js 24가 없는 PC의 원격 연결에도 사용할 수 있습니다. [체크섬](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.3/SHA256SUMS)을 확인하세요. 디지털 서명이 없으며 격리된 시험 PC와 테스트 계정에만 사용하세요.
 
 ## 하나의 설치 파일에서 선택하기
 
@@ -29,7 +29,7 @@
 4. **이 PC 승인**을 선택하고 확인합니다. 이미 승인했다면 이 과정은 생략합니다. 승인 직후 공개되는 계정은 0개입니다. 원하는 계정에서 **로그인 허용**을 누르세요. 기기 기한은 24시간으로 만료 후 폐기하고 재승인합니다. 관리 세션은 5분간 새로고침해도 유지되며 로그아웃하거나 창을 닫으면 종료됩니다.
 5. Codex에서 새 대화를 열고 아래와 같이 요청합니다.
 
-> relayvault-pc에서 허용된 member 계정으로 새 임시 Chrome에서 로그인해 줘. 인증과 서비스 도메인이 다르면 prepare_login에서 browser를 oauth로 선택해 줘. 프로필이 보이는지 확인하고 사이트에서 로그아웃한 다음 임시 프로필만 닫고 제거해 줘. 인증 정보는 출력하지 마.
+> relayvault-pc에서 허용된 member 계정으로 새 임시 Chrome에서 로그인해 줘. prepare_login에 계정 별칭만 전달하고, login은 한 번만 호출해 줘. 프로필이 보이는지 확인하고 사이트에서 로그아웃한 다음 임시 프로필만 닫고 제거해 줘. 인증 정보는 출력하지 마.
 
 표준 HTTPS POST와 별도 도메인의 [등록된 인증 복귀 흐름](web-login.ko.md)을 지원합니다. 다른 도메인으로 돌아올 때는 등록된 주소, OAuth 상태값과 PKCE 조건을 확인합니다. 모든 SSO·MFA 환경에서 작동하는 것은 아닙니다. Ego 연결은 이 로컬 모드의 검증 범위에 포함되지 않습니다. 권한 회수와 기기 폐기는 새 로그인을 차단합니다. 이미 발급된 세션은 사이트에서 로그아웃해야 합니다.
 

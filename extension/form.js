@@ -21,7 +21,22 @@ export function loginForm({ expected, pair }) {
   const names = fields.filter(
     (e) => e.form === form && ["email", "text"].includes(e.type),
   );
-  if (names.length !== 1 || names[0].name === password.name) return false;
+  const passwordOnly = names.length === 0;
+  if (passwordOnly) {
+    // Require a positive sign-in signal, even for unnamed or disabled controls.
+    if (
+      password.autocomplete !== "current-password" ||
+      getComputedStyle(password).visibility !== "visible" ||
+      [...form.elements].some(
+        (e) =>
+          e !== password &&
+          e.matches("input,textarea,select") &&
+          !["hidden", "submit", "button", "reset"].includes(e.type),
+      )
+    )
+      return false;
+  } else if (names.length !== 1 || names[0].name === password.name)
+    return false;
   const action = new URL(
     form.getAttribute("action") || location.href,
     document.baseURI,
@@ -36,14 +51,20 @@ export function loginForm({ expected, pair }) {
   )
     return false;
   if (!pair) return true;
-  if (pair.login !== expected || !pair.user || !pair.pass) return false;
+  if (
+    pair.login !== expected ||
+    typeof pair.user !== "string" ||
+    (pair.user === "") !== passwordOnly ||
+    !pair.pass
+  )
+    return false;
   try {
-    names[0].value = pair.user;
+    if (!passwordOnly) names[0].value = pair.user;
     password.value = pair.pass;
     HTMLFormElement.prototype.submit.call(form);
     return true;
   } finally {
-    names[0].value = "";
+    if (!passwordOnly) names[0].value = "";
     password.value = "";
   }
 }

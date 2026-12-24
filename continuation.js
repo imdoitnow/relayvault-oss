@@ -15,18 +15,31 @@ const unique = (url) => {
     throw Error();
   return u;
 };
-export function bindRequest(template, request, policy) {
-  const original = unique(template),
-    target = unique(request);
-  const a = authorization(original.href, policy),
-    b = authorization(target.href, policy);
+export function checkRequest(href, policy) {
+  const u = unique(href);
+  const expected = authorization(u.href, policy);
   if (
-    !a ||
-    !b ||
-    policy.identity === policy.destination ||
-    original.pathname !== target.pathname
+    !expected ||
+    (u.searchParams.has("response_mode") &&
+      u.searchParams.get("response_mode") !== "query") ||
+    !/^[\w-]{43}$/.test(u.searchParams.get("code_challenge")) ||
+    unique(u.searchParams.get("redirect_uri")).search
   )
     throw Error();
+  for (const key of ["state", "nonce"])
+    if (
+      u.searchParams.has(key) &&
+      !/^[A-Za-z0-9._~-]{8,1024}$/.test(u.searchParams.get(key))
+    )
+      throw Error();
+  return { url: u, expected };
+}
+
+export function bindRequest(template, request, policy) {
+  if (policy.identity === policy.destination) throw Error();
+  const { url: original } = checkRequest(template, policy);
+  const { url: target, expected } = checkRequest(request, policy);
+  if (original.pathname !== target.pathname) throw Error();
   const dynamic = ["state", "nonce", "code_challenge"];
   for (const k of new Set([
     ...original.searchParams.keys(),
@@ -38,19 +51,9 @@ export function bindRequest(template, request, policy) {
       if (before !== after) throw Error();
       continue;
     }
-    if (
-      !before ||
-      !after ||
-      before === after ||
-      !/^[A-Za-z0-9._~-]{8,1024}$/.test(after)
-    )
-      throw Error();
+    if (!before || !after || before === after) throw Error();
   }
-  if (!/^[\w-]{43}$/.test(target.searchParams.get("code_challenge")))
-    throw Error();
-  const callback = unique(target.searchParams.get("redirect_uri"));
-  if (callback.search) throw Error();
-  return b;
+  return expected;
 }
 
 export function validReturn(href, policy, expected) {
@@ -84,25 +87,37 @@ export async function continueInBrowser(page, selected, authenticate) {
         u = unique(href);
       if (![policy.identity, policy.destination].includes(u.origin))
         throw Error();
-      if (u.origin === policy.identity && authorization(href, policy)) {
-        request = href;
-        break;
+      if (u.origin === policy.identity) {
+        stage = "authorization";
+        if (authorization(href, policy)) {
+          request = href;
+          break;
+        }
+        stage = "browser";
       }
       await wait(150);
     } while (Date.now() < stop);
     if (!request) throw Error();
     stage = "authorization";
-    const expected = authorization(request, policy);
+    const { expected } = checkRequest(request, policy);
     const result = await authenticate(request);
     if (result.origin !== policy.destination || (await page.url()) !== request)
       throw Error();
     const next = validReturn(result.callback, policy, expected);
     stage = "handoff";
-    await page.goto(next, { waitUntil: "domcontentloaded", timeout: 15000 });
+    const response = await page.goto(next, {
+      waitUntil: "domcontentloaded",
+      timeout: 15000,
+    });
+    if (response?.status?.() >= 400) throw Error();
     const end = Date.now() + 12000;
     do {
       const current = new URL(await page.url());
-      if (current.origin !== policy.destination) throw Error();
+      if (
+        current.origin !== policy.destination ||
+        current.searchParams.has("error")
+      )
+        throw Error();
       if (
         !current.searchParams.has("code") &&
         !current.searchParams.has("state")

@@ -12,22 +12,28 @@ export function loginPolicy(loginUrl, serviceUrl) {
   };
 }
 
+const authorizationFields = [
+  "client_id",
+  "state",
+  "code_challenge",
+  "redirect_uri",
+  "response_type",
+  "code_challenge_method",
+];
+const hasAuthorizationFields = (params) =>
+  authorizationFields.some((k) => params.has(k));
+
 export function authorization(url, { identity, destination }) {
   const u = new URL(url),
     q = u.searchParams;
   if (u.origin !== identity || u.username || u.password) throw Error();
-  if (!q.has("redirect_uri") && !q.has("response_type") && !q.has("client_id"))
-    return null;
+  const fragment = new URLSearchParams(u.hash.slice(1).split("?").at(-1));
+  if (hasAuthorizationFields(fragment)) throw Error();
+  if (!hasAuthorizationFields(q)) return null;
   const one = (k) => q.getAll(k).length === 1 && q.get(k);
   if (
-    ![
-      "client_id",
-      "state",
-      "code_challenge",
-      "redirect_uri",
-      "response_type",
-      "code_challenge_method",
-    ].every(one) ||
+    u.hash ||
+    !authorizationFields.every(one) ||
     q.get("response_type") !== "code" ||
     q.get("code_challenge_method") !== "S256"
   )
@@ -43,8 +49,17 @@ export function authorization(url, { identity, destination }) {
   return { path: redirect.pathname, state: q.get("state") };
 }
 
+// Inspect presence only. Never read or return challenge values.
+const challengeField = 'input[autocomplete~="one-time-code" i]:visible';
+export async function checkChallenge(page) {
+  if (await page.locator(challengeField).first().isVisible())
+    throw Object.assign(Error("Additional authentication required"), {
+      stage: "additional-auth",
+    });
+}
+
 // Revalidate in the top-level document both before and after requesting credentials.
-function form({ expected, pair, submit = false }) {
+function form({ expected, pair, submit = false, passwordOnly }) {
   if (
     window !== top ||
     location.href !== expected ||
@@ -62,6 +77,7 @@ function form({ expected, pair, submit = false }) {
     f = password?.form;
   if (
     passwords.length !== 1 ||
+    visible('input[autocomplete~="one-time-code" i]').length ||
     !f ||
     password.autocomplete === "new-password" ||
     !["", "_self"].includes(f.target)
@@ -88,16 +104,30 @@ function form({ expected, pair, submit = false }) {
     (e) => e.type === "submit" && e.form === f,
   );
   if (
-    users.length !== 1 ||
+    users.length > 1 ||
+    (passwordOnly !== undefined && passwordOnly !== (users.length === 0)) ||
+    (!users.length &&
+      (password.autocomplete !== "current-password" ||
+        [...f.elements].some(
+          (e) =>
+            e !== password &&
+            e.matches("input,textarea,select") &&
+            !["hidden", "submit", "button", "reset"].includes(e.type),
+        ))) ||
     buttons.length !== 1 ||
-    [users[0], password].some((e) => e.disabled || e.readOnly) ||
+    [...users, password].some((e) => e.disabled || e.readOnly) ||
     ["formaction", "formtarget", "formmethod"].some((k) =>
       buttons[0].hasAttribute(k),
     )
   )
     return false;
   if (submit) {
-    if (buttons[0].disabled || !password.value || !users[0].value) return false;
+    if (
+      buttons[0].disabled ||
+      !password.value ||
+      (users.length && !users[0].value)
+    )
+      return false;
     if (f.method !== "post")
       f.addEventListener("submit", (e) => e.preventDefault(), { once: true });
     buttons[0].click();
@@ -109,7 +139,7 @@ function form({ expected, pair, submit = false }) {
     "value",
   ).set;
   for (const [field, value] of [
-    [users[0], pair.user],
+    ...(users.length ? [[users[0], pair.user]] : []),
     [password, pair.pass],
   ]) {
     setter.call(field, value);
@@ -126,6 +156,7 @@ export async function webSession(
   credential,
   send,
   request,
+  auto = false,
 ) {
   const policy = loginPolicy(loginUrl, serviceUrl),
     { identity, destination } = policy;
@@ -139,6 +170,7 @@ export async function webSession(
   const continuation = request ? await import("./continuation.js") : null;
   let callback;
   let sent = false;
+  let sawAuthorization = false;
   let submitted = false,
     returned = false,
     oauth,
@@ -173,12 +205,23 @@ export async function webSession(
         !["GET", "POST", "HEAD"].includes(method)
       )
         return await route.abort();
-      if (nav && method === "GET") checkReturn(target);
+      if (nav && method === "GET") {
+        // A later redirect can hide the original request from the form URL.
+        // In that case we cannot bind the login safely as an ordinary form.
+        if (
+          auto &&
+          !submitted &&
+          target.origin === identity &&
+          hasAuthorizationFields(target.searchParams)
+        )
+          sawAuthorization = true;
+        checkReturn(target);
+      }
       if (callback) return await route.abort();
       if (method === "POST") {
         if (
           !submitted ||
-          (!returned && target.origin !== identity) ||
+          (!returned && (sent || target.origin !== identity)) ||
           (!nav && !["fetch", "xhr"].includes(req.resourceType()))
         )
           return await route.abort();
@@ -252,19 +295,23 @@ export async function webSession(
     await page.goto(loginUrl, { waitUntil: "domcontentloaded" });
     // SSR can expose the form before its submit handler is attached. Wait for a
     // settled document and restart discovery if the initial page bounces.
+    const fields = page
+      .locator("input[type=password]:visible, " + challengeField)
+      .first();
     const end = Date.now() + 15000;
     let expected;
     while (Date.now() < end) {
-      await page
-        .locator("input[type=password]:visible")
-        .first()
-        .waitFor({ timeout: Math.max(1, end - Date.now()) });
+      await fields.waitFor({ timeout: Math.max(1, end - Date.now()) });
+      await checkChallenge(page);
       const candidate = page.url();
       await page.waitForLoadState("load");
       await delay(600);
       if (candidate !== page.url() || new URL(candidate).origin !== identity)
         continue;
+      stage = "authorization";
       oauth = authorization(candidate, policy);
+      if (sawAuthorization && !oauth) throw Error();
+      stage = "form";
       if (
         !(await page.evaluate(form, { expected: candidate }).catch(() => false))
       )
@@ -274,12 +321,22 @@ export async function webSession(
     }
     if (!expected) throw Error();
     if (page.url() !== expected) throw Error();
+    await checkChallenge(page);
+    // Only this pre-grant result permits switching to the work browser.
+    // No cookie, URL or request state from this discovery leaves the runner.
+    if (auto && !continuation && oauth) {
+      stage = "authorization";
+      const { checkRequest } = await import("./continuation.js");
+      checkRequest(expected, policy);
+      if (identity !== destination) return { next: "oauth" };
+    }
     if (continuation) {
       stage = "authorization";
       oauth = continuation.bindRequest(expected, request, policy);
       await page.goto(request, { waitUntil: "load" });
-      await page.locator("input[type=password]:visible").first().waitFor();
+      await fields.waitFor();
       await delay(600);
+      await checkChallenge(page);
       expected = request;
       if (page.url() !== request || !(await page.evaluate(form, { expected })))
         throw Error();
@@ -290,10 +347,11 @@ export async function webSession(
     stage = "submit";
     if (
       pair.login !== loginUrl ||
-      !pair.user ||
+      typeof pair.user !== "string" ||
       !pair.pass ||
       !(await page.evaluate(form, {
         expected,
+        passwordOnly: pair.user === "",
         pair: { user: pair.user, pass: pair.pass },
       }))
     )
@@ -305,12 +363,20 @@ export async function webSession(
       .first()
       .waitFor({ timeout: 3500 });
     submitted = true;
-    if (!(await page.evaluate(form, { expected, submit: true }))) throw Error();
+    if (
+      !(await page.evaluate(form, {
+        expected,
+        submit: true,
+        passwordOnly: pair.user === "",
+      }))
+    )
+      throw Error();
     stage = "callback";
     const until = Date.now() + 16000;
     while (Date.now() < until) {
       if (problem) throw Error();
       if (callback) return { origin: destination, callback };
+      await checkChallenge(page);
       if (continuation) {
         await delay(100);
         continue;
@@ -335,9 +401,11 @@ export async function webSession(
       await delay(200);
     }
     throw Error();
-  } catch {
+  } catch (error) {
+    if (stage === "callback" && !sent) stage = "submit";
+    if (error?.stage === "additional-auth") stage = error.stage;
     throw Object.assign(Error("Private web login unavailable"), {
-      stage: problem ?? (stage === "callback" && !sent ? "submit" : stage),
+      stage: problem ?? stage,
     });
   }
 }

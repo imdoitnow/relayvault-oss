@@ -13,6 +13,7 @@ const command = z.discriminatedUnion("op", [
     .object({
       op: z.literal("login"),
       account: pageAlias,
+      auto: z.boolean().optional(),
       request: z.string().min(1).max(8192).optional(),
       selected: z
         .object({
@@ -142,12 +143,19 @@ export function pcBroker(db, owner, agent, dependencies, clock = Date.now) {
       op.selected.account !== name ||
       selected.loginUrl !== op.selected.loginUrl ||
       selected.serviceUrl !== op.selected.serviceUrl ||
-      (selected.serviceUrl &&
-        new URL(selected.loginUrl).origin !==
-          new URL(selected.serviceUrl).origin &&
-        !op.request)
+      (op.auto && op.request)
     )
       throw Error();
+    // A standalone PC only permits a bound authorization across origins.
+    // Never request credentials for a cross-origin cookie transfer.
+    if (
+      selected.serviceUrl &&
+      new URL(selected.loginUrl).origin !== new URL(selected.serviceUrl).origin &&
+      !op.request
+    ) {
+      if (op.auto) return { next: "oauth" };
+      throw Error();
+    }
     const version = db.get(name).version;
     const localQuery = (alias, action, { loginUrl, serviceUrl }) =>
       db.transaction(() => {
@@ -179,7 +187,7 @@ export function pcBroker(db, owner, agent, dependencies, clock = Date.now) {
       const session = await isolatedLogin(
         name,
         { localQuery, privateChannel: dependencies.channel },
-        { ...dependencies, selected, request: op.request },
+        { ...dependencies, selected, request: op.request, auto: op.auto },
       );
       localQuery(name, "inspect", {});
       return session;

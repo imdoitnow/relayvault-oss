@@ -37,7 +37,7 @@ test("isolated broker rejects unsafe origins and releases only a scoped session"
     reveals++;
     return Response.json({
       login: loginUrl,
-      user: "member",
+      user: ["single", "unexpected-user"].includes(mode) ? "" : "member",
       pass: "fake-password",
     });
   });
@@ -52,12 +52,19 @@ test("isolated broker rejects unsafe origins and releases only a scoped session"
           return {
             status: 200,
             headers: { "content-type": "text/html" },
-            body:
-              '<form method="post" action="' +
-              (mode === "wrong" ? "https://other.example/login" : "/home") +
-              '"><input name=user><input type=password name=pass></form>',
+            body: ["single", "missing-user", "reset"].includes(mode)
+              ? `<form method="post" action="/login"><input type=password name=password autocomplete="${mode === "reset" ? "new-password" : "current-password"}"><button>Login</button></form>`
+              : '<form method="post" action="' +
+                (mode === "wrong" ? "https://other.example/login" : "/home") +
+                '"><input name=user><input type=password name=pass></form>',
           };
-        assert.equal(r.postData(), "user=member&pass=fake-password");
+        assert.equal(await r.headerValue("origin"), "https://site.example");
+        assert.equal(
+          r.postData(),
+          mode === "single"
+            ? "password=fake-password"
+            : "user=member&pass=fake-password",
+        );
         return {
           status: mode === "redirect" ? 307 : 302,
           headers: {
@@ -87,6 +94,13 @@ test("isolated broker rejects unsafe origins and releases only a scoped session"
   mode = "wrong";
   await assert.rejects(exchange("/login/qa", socket));
   assert.equal(reveals, 0);
+  mode = "reset";
+  await assert.rejects(exchange("/login/qa", socket));
+  assert.equal(reveals, 0);
+  for (mode of ["missing-user", "unexpected-user"])
+    await assert.rejects(exchange("/login/qa", socket));
+  mode = "single";
+  assert.equal((await exchange("/login/qa", socket)).cookies[0].name, "test");
   mode = "redirect";
   await assert.rejects(exchange("/login/qa", socket));
   mode = "ok";
@@ -122,6 +136,8 @@ test("isolated broker rejects unsafe origins and releases only a scoped session"
     assert.deepEqual(JSON.parse(result.content[0].text), {
       account: "qa",
       status: "submitted",
+      verification: "required",
+      flow: "cookies",
     });
     assert.doesNotMatch(
       JSON.stringify(result),
@@ -157,7 +173,9 @@ test("OAuth via the isolated MCP keeps the code off MCP and rejects unregistered
     });
   const work = start("b"),
     local = start("a");
-  let grants = 0;
+  let grants = 0,
+    submissions = 0,
+    scenario;
   t.mock.method(globalThis, "fetch", async (_, init) => {
     const body = JSON.parse(init.body);
     if (body.action === "list") return Response.json([selected]);
@@ -202,7 +220,12 @@ test("OAuth via the isolated MCP keeps the code off MCP and rejects unregistered
           return html(
             `<form><input type=text><input type=password><button>Log in</button></form><script>document.querySelector("form").onsubmit=async e=>{e.preventDefault();await fetch('/submit',{method:'POST'});location.replace("${serviceUrl}finish?code=synthetic-auth&state=flowtestb")}</script>`,
           );
-        if (req.url() === loginUrl + "submit") return html("ok");
+        if (req.url() === loginUrl + "submit") {
+          submissions++;
+          if (scenario === "rejected")
+            return { ...html("test-only"), status: 401 };
+          return html("ok");
+        }
         throw Error();
       },
     },
@@ -218,52 +241,120 @@ test("OAuth via the isolated MCP keeps the code off MCP and rejects unregistered
   ])
     await assert.rejects(exchange("/continue/fixture", socket, bad));
   assert.equal(grants, 0);
+  await assert.rejects(
+    exchange("/auto/fixture", socket, "", {
+      ...selected,
+      serviceUrl: "https://changed.example.org/",
+    }),
+  );
+  await assert.rejects(
+    exchange(
+      "/continue/fixture",
+      socket,
+      work.replace("scope=read", "scope=write"),
+    ),
+    { stage: "authorization" },
+  );
+  assert.equal(grants, 0);
   const client = new Client({ name: "work", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await browserMcp(root, { isolated: true, socket }).connect(a);
   await client.connect(b);
   t.after(() => client.close());
-  const r = await client.callTool({
-    name: "prepare_login",
-    arguments: { account: "fixture", browser: "oauth" },
-  });
-  const config = JSON.parse(r.content[0].text).browser;
-  mkdirSync(config.userDataDir, { mode: 0o700 });
-  const ctx = await chromium.launchPersistentContext(config.userDataDir, {
-    channel: "chrome",
-    chromiumSandbox: true,
-    args: config.args,
-  });
-  try {
-    const page = ctx.pages()[0];
-    await page.route("**/*", (route) => {
-      const href = route.request().url();
-      const html = (body) => route.fulfill({ contentType: "text/html", body });
-      if (href === loginUrl)
-        return html(
-          "<script>location.replace(" + JSON.stringify(work) + ")</script>",
-        );
-      if (href === work) return html("login");
-      if (href === serviceUrl + "finish?code=synthetic-auth&state=flowtestb")
-        return html(
-          "<script>history.replaceState(null,'','/workspace');sessionStorage.setItem('role','member')</script>",
-        );
-      return route.abort();
+  for (const [browser, kind] of [
+    [undefined, "storage"],
+    [undefined, "cookie"],
+    ["auto", "language"],
+    ["oauth", "storage"],
+    [undefined, "rejected"],
+  ]) {
+    scenario = kind;
+    const before = grants;
+    const r = await client.callTool({
+      name: "prepare_login",
+      arguments: { account: "fixture", browser },
     });
-    const submit = () =>
-      client.callTool({ name: "login", arguments: { account: "fixture" } });
-    const reply = await submit();
-    assert.deepEqual(JSON.parse(reply.content[0].text), {
-      account: "fixture",
-      status: "submitted",
+    const config = JSON.parse(r.content[0].text).browser;
+    assert.equal(config.mode, browser ?? "auto");
+    assert.equal(grants, before);
+    mkdirSync(config.userDataDir, { mode: 0o700 });
+    const ctx = await chromium.launchPersistentContext(config.userDataDir, {
+      channel: "chrome",
+      chromiumSandbox: true,
+      args: config.args,
     });
-    assert.equal(
-      await page.evaluate(() => sessionStorage.getItem("role")),
-      "member",
-    );
-    assert.ok((await submit()).isError);
-    assert.equal(grants, 1);
-  } finally {
-    await ctx.close();
+    try {
+      const page = ctx.pages()[0];
+      await page.route("**/*", (route) => {
+        const href = route.request().url();
+        const html = (body) =>
+          route.fulfill({ contentType: "text/html", body });
+        if (href === loginUrl)
+          return html(
+            "<script>location.replace(" + JSON.stringify(work) + ")</script>",
+          );
+        if (href === work) return html("login");
+        if (
+          href ===
+          serviceUrl + "finish?code=synthetic-auth&state=flowtestb"
+        ) {
+          const headers = { "content-type": "text/html" };
+          if (kind === "cookie" || kind === "language")
+            headers["set-cookie"] =
+              (kind === "cookie" ? "sid=member" : "lang=en") +
+              "; Secure; HttpOnly; Path=/";
+          return route.fulfill({
+            headers,
+            body:
+              "<script>" +
+              (kind === "cookie"
+                ? ""
+                : "localStorage.setItem('role','member');") +
+              "location.replace('/workspace')</script>",
+          });
+        }
+        if (href === serviceUrl + "workspace") {
+          if (kind === "cookie")
+            return route
+              .request()
+              .headerValue("cookie")
+              .then((value) =>
+                html(value === "sid=member" ? "member" : "guest"),
+              );
+          return html(
+            '<body><script>document.body.textContent=localStorage.role || "guest"</script>',
+          );
+        }
+        return route.abort();
+      });
+      const submit = () =>
+        client.callTool({ name: "login", arguments: { account: "fixture" } });
+      const reply = await submit();
+      assert.doesNotMatch(
+        JSON.stringify(reply),
+        /test-only|synthetic-auth|flowtest|client_id|rv2_|sid=|member/,
+      );
+      if (kind === "rejected") {
+        assert.ok(reply.isError);
+        assert.match(
+          reply.content[0].text,
+          /rejected.*Do not retry automatically/,
+        );
+      } else {
+        assert.deepEqual(JSON.parse(reply.content[0].text), {
+          account: "fixture",
+          status: "submitted",
+          verification: "required",
+          flow: "oauth",
+        });
+        await page.reload();
+        assert.equal(await page.innerText("body"), "member");
+      }
+      assert.ok((await submit()).isError);
+      assert.equal(grants, before + 1);
+      assert.equal(submissions, grants);
+    } finally {
+      await ctx.close();
+    }
   }
 });

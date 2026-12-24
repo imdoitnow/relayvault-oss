@@ -327,3 +327,18 @@ test("service registration preserves unrelated and conflicting MCP entries", () 
       ),
     );
 });
+
+test("standalone PC auto keeps cross-origin logins bound to OAuth", async (t) => {
+  const { db } = fixture(t);
+  const serviceUrl = "https://service.example.org/";
+  addTestAccount(db, "cross", loginUrl, "fixture", "fixture-only", serviceUrl);
+  approveDevice(db, owner, agent);
+  setGrants(db, ["cross"]);
+  const worker = pcBroker(db, owner, agent, {});
+  const [target] = await worker(list);
+  const op = { op: "login", account: "cross", selected: target };
+  await assert.rejects(worker(op));
+  assert.deepEqual(await worker({ ...op, auto: true }), { next: "oauth" });
+  await assert.rejects(worker({ ...op, auto: true, request: loginUrl }));
+  assert.equal(db.services()[0].recent, undefined);
+});

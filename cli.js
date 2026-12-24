@@ -93,7 +93,9 @@ async function run() {
     const login = new URL(await ask("로그인 URL")).href;
     const a = { autofill: true, login, target: login, content: "autofill" };
     site(a);
-    a.user = await ask("아이디");
+    a.user = (
+      await input({ message: "아이디 (비밀번호만 사용하면 비우세요)" })
+    ).trim();
     a.pass = await password({
       message: "비밀번호",
       validate: (v) => v.length > 0,

@@ -433,3 +433,23 @@ test("multi-store folder writes refuse WAL without changing the journal mode", a
     db.close();
   }
 });
+
+test("password-only accounts require explicit empty ID and fresh password on mode change", async (t) => {
+  const { call } = await fixture(t);
+  assert.equal(
+    (await call("create", { ...record, user: undefined })).status,
+    400,
+  );
+  assert.equal((await call("create", { ...record, user: "" })).status, 200);
+  const [row] = (await call("list")).data;
+  assert.equal(row.user, "");
+  assert.equal(
+    (await call("update", { ...record, revision: row.revision, pass: "" }))
+      .status,
+    422,
+  );
+  assert.equal(
+    (await call("update", { ...record, revision: row.revision })).status,
+    200,
+  );
+});

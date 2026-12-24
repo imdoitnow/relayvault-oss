@@ -537,6 +537,72 @@ function approvalVisibility() {
   $("#access-until").disabled = $("#access").hidden;
 }
 $("#approve").onchange = approvalVisibility;
+const suggestion = $("#service-suggestion");
+function clearSuggestion() {
+  suggestion.hidden = true;
+  suggestion.querySelector("p").textContent = "";
+  suggestion.querySelector("button").onclick = null;
+}
+function siteAddress(value) {
+  const u = URL.parse(value);
+  if (
+    !u ||
+    u.protocol !== "https:" ||
+    u.port ||
+    u.username ||
+    u.password ||
+    u.origin === location.origin ||
+    !u.hostname.includes(".") ||
+    /(?:\.|\.local|\.localhost|\.\d+)$/.test(u.hostname)
+  )
+    return null;
+  return u;
+}
+// Suggest locally. Do not fetch a pasted URL or send its query to the vault.
+function suggestService() {
+  clearSuggestion();
+  const { login, serviceUrl } = editor.elements;
+  const u = siteAddress(login.value);
+  if (!u || serviceUrl.value || action === "delete") return;
+  let candidate, reason;
+  if (u.search || u.hash) {
+    const q = u.searchParams;
+    if (
+      u.hash ||
+      new Set(q.keys()).size !== q.size ||
+      q.get("response_type") !== "code" ||
+      !q.get("client_id") ||
+      !q.get("redirect_uri")
+    )
+      return;
+    const redirect = siteAddress(q.get("redirect_uri"));
+    if (!redirect || redirect.hash) return;
+    login.value = u.origin + u.pathname;
+    candidate = redirect.origin + "/";
+    reason =
+      "인증 주소에서 찾았습니다. 일회성 정보는 지웠습니다. 로그인 시작 경로와 실제 이용할 사이트를 모두 확인하세요.";
+  } else {
+    const sites = new Set(
+      accounts
+        .filter((a) => a.area === scope && a.login === u.href && a.serviceUrl)
+        .map((a) => a.serviceUrl),
+    );
+    if (sites.size !== 1) return;
+    candidate = sites.values().next().value;
+    reason =
+      "같은 로그인 URL에 등록된 서비스입니다. 이 계정으로 이용할 사이트인지 확인하세요.";
+  }
+  suggestion.querySelector("p").textContent = reason + " " + candidate;
+  suggestion.querySelector("button").onclick = () => {
+    serviceUrl.value = candidate;
+    clearSuggestion();
+    serviceUrl.focus();
+  };
+  suggestion.hidden = false;
+}
+editor.onreset = clearSuggestion;
+editor.elements.login.oninput = suggestService;
+editor.elements.serviceUrl.oninput = clearSuggestion;
 editor.elements.namedItem("name").oninput = () => {
   $("#approve").checked = false;
   approvalVisibility();
@@ -561,6 +627,7 @@ function startDraft(login, source) {
       ? [...paths][0]
       : "";
   editor.elements.login.value = login;
+  suggestService();
   const base = url.hostname.replace(/[^a-z0-9-]+/gi, "-").slice(0, 52);
   let name = base;
   for (let i = 2; accounts.some((a) => a.name === name); i++)
@@ -583,12 +650,14 @@ function edit(op, a) {
   $("#storage").onchange = () => {
     scope = $("#storage").value;
     approvalVisibility();
+    suggestService();
   };
   $("#fields").hidden = deleting;
   for (const input of editor.querySelectorAll("#fields input")) {
     input.disabled = deleting;
     input.value = a?.[input.name] ?? "";
   }
+  suggestService();
   editor.elements.namedItem("name").readOnly = !!a;
   const until = a?.mcpUntil;
   $("#access-until").value = until
@@ -619,6 +688,15 @@ editor.onsubmit = async (event) => {
   $("#cancel").disabled = $("#save").disabled = true;
   try {
     const until = $("#access-until");
+    if (
+      action !== "delete" &&
+      [editor.elements.login, editor.elements.serviceUrl].some((field) =>
+        /[?#]/.test(field.value),
+      )
+    )
+      throw Error(
+        "주소의 쿼리와 해시를 지우고 로그인 시작 주소와 서비스 주소를 확인하세요.",
+      );
     if (
       $("#approve").checked &&
       until.value &&

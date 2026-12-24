@@ -286,7 +286,7 @@ export async function showDevice() {
   const row = await runWorker({ op: "identity" });
   console.log("서비스 계정 · " + identityText(row));
 }
-async function workerCommand({ op, account, selected, request, client }) {
+async function workerCommand({ op, account, selected, request, client, auto }) {
   if (op === "selftest") {
     const scratch = mkdtempSync(join(tmpdir(), "rv-probe-"));
     try {
@@ -326,7 +326,7 @@ async function workerCommand({ op, account, selected, request, client }) {
     return deviceDisplay(unprotect(file), displayCache(dir));
   if (op === "binding") return bindingState(decrypt(file));
   return deviceRequest(
-    { op, account, selected, request, client },
+    { op, account, selected, request, client, auto },
     () => unprotect(file),
     privateChannel(),
   );

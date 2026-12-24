@@ -130,9 +130,10 @@ test("local admin login, grants and isolated two-origin MCP handoff", async (t) 
   t.after(() => client.close());
   const r = await client.callTool({
     name: "prepare_login",
-    arguments: { account: "fixture", browser: "oauth" },
+    arguments: { account: "fixture" },
   });
   const config = JSON.parse(r.content[0].text).browser;
+  assert.equal(config.mode, "auto");
   mkdirSync(config.userDataDir, { mode: 0o700 });
   const ctx = await chromium.launchPersistentContext(config.userDataDir, {
     channel,
@@ -161,6 +162,8 @@ test("local admin login, grants and isolated two-origin MCP handoff", async (t) 
     assert.deepEqual(JSON.parse(reply.content[0].text), {
       account: "fixture",
       status: "submitted",
+      verification: "required",
+      flow: "oauth",
     });
     assert.equal(
       await page.evaluate(() => sessionStorage.getItem("role")),
