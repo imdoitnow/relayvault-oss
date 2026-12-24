@@ -2,7 +2,7 @@
 
 기존 HTTPS 볼트에 연결할 때는 [원격 연결 전용 ZIP](windows.ko.md)을 권장합니다. 이미 연결했다면 재설치할 필요가 없습니다.
 
-[RelayVault-Setup.exe](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.3/RelayVault-Setup.exe)은 Windows 로그인 하나로 PC에 볼트를 만들 수 있는 **실험용 설치본**입니다. Node.js가 포함되어 있어 Node.js 24가 없는 PC의 원격 연결에도 사용할 수 있습니다. [체크섬](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.3/SHA256SUMS)을 확인하세요. 디지털 서명이 없으며 격리된 시험 PC와 테스트 계정에만 사용하세요.
+[RelayVault-Setup.exe](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.4/RelayVault-Setup.exe)은 Windows 로그인 하나로 PC에 볼트를 만들 수 있는 **실험용 설치본**입니다. Node.js가 포함되어 있어 Node.js 24가 없는 PC의 원격 연결에도 사용할 수 있습니다. [체크섬](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.4/SHA256SUMS)을 확인하세요. 디지털 서명이 없으며 격리된 시험 PC와 테스트 계정에만 사용하세요.
 
 ## 하나의 설치 파일에서 선택하기
 

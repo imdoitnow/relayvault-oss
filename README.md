@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [MIT 라이선스](LICENSE) · [보안 문제 신고](SECURITY.md)
 
-**[v0.1.0-beta.3](https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.3) · 테스트 계정 전용**
+**[v0.1.0-beta.4](https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.4) · 테스트 계정 전용**
 
 **AI에게 QA를 맡길 때, 채팅창에 비밀번호를 붙여 넣지 않고도 여러 계정으로 로그인할 수 있을까요?**
 
@@ -30,17 +30,17 @@ RelayVault는 Codex 같은 AI 에이전트의 브라우저 로그인을 관리�
 
 ## Windows에서 시작하기
 
-**기존 HTTPS 볼트에 연결한다면 [RelayVault-Connect.zip](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.3/RelayVault-Connect.zip)을 권장합니다.** 이미 연결된 PC는 다시 설치할 필요가 없습니다.
+**기존 HTTPS 볼트에 연결한다면 [RelayVault-Connect.zip](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.4/RelayVault-Connect.zip)을 권장합니다.** 이미 연결된 PC는 다시 설치할 필요가 없습니다.
 
 **기존 연결을 사용하는 경우** 계정 별칭만 지정하세요. 지원되는 사이트에서는 비밀번호를 입력하기 전에 [로그인 방식](docs/browser-login.ko.md)을 자동으로 선택합니다. [자동 업데이트](docs/windows.ko.md#서명된-자동-업데이트)를 켜 둔 경우 업데이트 검증을 마친 뒤 다음 MCP 시작 시 적용됩니다.
 
 1. Windows x64에서 Node.js 24, Codex CLI, Chrome 또는 Edge를 준비하세요.
-2. [SHA256SUMS](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.3/SHA256SUMS)와 파일 해시를 대조한 뒤 사용자 홈에 압축을 풀고 `RelayVault-Connect\Connect-RelayVault.cmd`를 실행하세요. 연결 후에도 폴더를 유지하세요.
+2. [SHA256SUMS](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.4/SHA256SUMS)와 파일 해시를 대조한 뒤 사용자 홈에 압축을 풀고 `RelayVault-Connect\Connect-RelayVault.cmd`를 실행하세요. 연결 후에도 폴더를 유지하세요.
 3. 관리자가 제공한 볼트 HTTPS 주소를 입력하고 브라우저에서 기기를 승인하세요. **서비스 계정 · 토큰**에서 필요한 테스트 계정만 허용한 뒤 Codex를 다시 시작하세요.
 
 [Codex에 설치를 요청하는 방법과 연결 확인](docs/windows.ko.md) · [기존 서버 주소 확인](docs/self-host.ko.md)
 
-**PC 한 대에서 볼트까지 운영하려면** [RelayVault-Setup.exe](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.3/RelayVault-Setup.exe)의 [실험용 PC 단독 모드](docs/windows-service.ko.md)를 선택하세요. 로컬 서비스 설치에는 관리자 승인이 필요합니다. Node.js 24가 없는 PC에서는 이 파일의 **새 기기 연결**로 원격 볼트만 사용할 수도 있습니다.
+**PC 한 대에서 볼트까지 운영하려면** [RelayVault-Setup.exe](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.4/RelayVault-Setup.exe)의 [실험용 PC 단독 모드](docs/windows-service.ko.md)를 선택하세요. 로컬 서비스 설치에는 관리자 승인이 필요합니다. Node.js 24가 없는 PC에서는 이 파일의 **새 기기 연결**로 원격 볼트만 사용할 수도 있습니다.
 
 ## 신뢰 범위
 

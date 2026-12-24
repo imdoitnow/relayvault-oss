@@ -6,11 +6,11 @@
 
 ## 기존 HTTPS 볼트에 연결하기 · 권장
 
-**[beta.3](https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.3) 다운로드** · [RelayVault-Connect.zip](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.3/RelayVault-Connect.zip) · [SHA256SUMS](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.3/SHA256SUMS)
+**[beta.4](https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.4) 다운로드** · [RelayVault-Connect.zip](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.4/RelayVault-Connect.zip) · [SHA256SUMS](https://github.com/imdoitnow/relayvault-oss/releases/download/v0.1.0-beta.4/SHA256SUMS)
 
 ### Codex에 그대로 보내는 요청
 
-> 다음 릴리스에서 RelayVault-Connect.zip과 SHA256SUMS를 받아 파일을 검증하고 이 PC의 Codex를 기존 HTTPS 볼트에 연결해 줘. 먼저 기존 연결과 Node.js 24, Codex CLI, Chrome 또는 Edge를 확인해 줘. 기존 등록은 덮어쓰지 마. 새 연결이 필요하면 Connect-RelayVault.cmd 창을 열어 줘. 주소 입력과 기기 승인은 내가 직접 할게. 완료 후 허용 계정 수만 확인해 줘. https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.3
+> 다음 릴리스에서 RelayVault-Connect.zip과 SHA256SUMS를 받아 파일을 검증하고 이 PC의 Codex를 기존 HTTPS 볼트에 연결해 줘. 먼저 기존 연결과 Node.js 24, Codex CLI, Chrome 또는 Edge를 확인해 줘. 기존 등록은 덮어쓰지 마. 새 연결이 필요하면 Connect-RelayVault.cmd 창을 열어 줘. 주소 입력과 기기 승인은 내가 직접 할게. 완료 후 허용 계정 수만 확인해 줘. https://github.com/imdoitnow/relayvault-oss/releases/tag/v0.1.0-beta.4
 
 ### 직접 연결하기
 
@@ -78,7 +78,7 @@ Install-Windows.cmd는 잠금 파일에 지정된 의존성을 설치합니다. 
 
 ## 실행기 진단
 
-설치 폴더에서 `node scripts/windows.mjs selftest`로 임시 가짜 토큰의 DPAPI 저장·복호화와 프로세스 간 통신을 검사합니다. 실제 기기 토큰이나 브라우저는 사용하지 않습니다.
+설치 폴더에서 `node scripts/windows.mjs selftest`로 임시 가짜 토큰의 DPAPI 저장·복호화와 프로세스 간 통신을 검사합니다. 실제 기기 토큰이나 브라우저는 사용하지 않습니다. 이 명령은 설치 폴더에 포함된 버전을 검사합니다. 원격 연결에 적용된 런타임 버전은 `node scripts/windows.mjs update status`에서 확인하세요.
 
 MCP는 조회와 인증 요청마다 별도 실행기를 시작합니다. 기기 토큰 복호화와 인증 요청은 그 실행기에서 처리하고 작업 브라우저에 필요한 세션 정보만 전달합니다. 실행기는 부모의 디버그 옵션, 일반 API 키, 프록시 환경 변수를 상속하지 않습니다. 회사 프록시가 필수인 환경에서는 별도 연결 확인이 필요합니다. 같은 Windows 사용자 권한은 공유하므로 신뢰하지 않는 프로젝트와는 OS 사용자도 분리하세요.
 
@@ -86,7 +86,7 @@ MCP는 조회와 인증 요청마다 별도 실행기를 시작합니다. 기기
 
 [로그인 주소와 서비스 주소 설정](web-login.ko.md)을 먼저 확인한다. Windows에서 사이트별 코드나 CSS 선택자를 등록할 필요는 없다.
 
-- beta.3부터 `prepare_login`에 계정 별칭만 전달하면 [로그인 경로](browser-login.ko.md)를 자동으로 선택한다. 별칭마다 `login`을 한 번만 호출하고 준비한 Chrome을 유지한다. 첫 계정으로 돌아갈 때는 첫 창을 다시 사용한다. 같은 프로필에 다른 계정을 로그인하지 않는다.
+- beta.4부터 `prepare_login`에 계정 별칭만 전달하면 [로그인 경로](browser-login.ko.md)를 자동으로 선택한다. 별칭마다 `login`을 한 번만 호출하고 준비한 Chrome을 유지한다. 첫 계정으로 돌아갈 때는 첫 창을 다시 사용한다. 같은 프로필에 다른 계정을 로그인하지 않는다.
 - submitted는 로그인 성공을 보증하지 않는다. 로그인해야 보이는 프로필과 권한을 확인한다. 공개 메뉴가 보이는 것만으로 성공을 판단하지 않는다. 자동 재시도는 하지 않는다.
 - 실패 단계는 form(화면·입력란 검사), grant(볼트 권한 확인), submit(입력·제출), routing(이동 정책·전송 오류), rejected(사이트 HTTP 오류), callback(인증 후 서비스 복귀), session(전달 가능한 쿠키 검사)으로 구분한다. 브라우저 저장소 전체나 비밀번호를 복사하지 않는다.
 

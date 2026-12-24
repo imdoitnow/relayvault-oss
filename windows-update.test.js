@@ -21,7 +21,7 @@ import {
 } from "./scripts/windows-update.mjs";
 const { privateKey, publicKey } = generateKeyPairSync("ed25519");
 const pem = publicKey.export({ type: "spki", format: "pem" });
-function setup(t) {
+function setup(t, { nativeProbe = false } = {}) {
   const dir = mkdtempSync(join(root, ".update-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   copyFileSync(join(root, "package-lock.json"), join(dir, "package-lock.json"));
@@ -41,6 +41,11 @@ function setup(t) {
     );
   };
   env.publish(clientBuild + 1);
+  const simulatedProbe = async (entry) => {
+    env.probes++;
+    if (env.fail) throw Error("probe");
+    assert.equal(typeof (await import(pathToFileURL(entry))).main, "function");
+  };
   env.u = updater(
     dir,
     pem,
@@ -55,14 +60,7 @@ function setup(t) {
       assert.ok(url.endsWith("/" + env.tag + "/windows-runtime-v2.json"));
       return env.runtime;
     },
-    async (entry) => {
-      env.probes++;
-      if (env.fail) throw Error("probe");
-      assert.equal(
-        typeof (await import(pathToFileURL(entry))).main,
-        "function",
-      );
-    },
+    nativeProbe ? undefined : simulatedProbe,
     () => now,
     () => {
       env.notified = true;
@@ -70,6 +68,18 @@ function setup(t) {
   );
   return env;
 }
+test(
+  "Windows verifies the staged runtime with the isolated DPAPI worker before promotion",
+  { skip: process.platform !== "win32", timeout: 60000 },
+  async (t) => {
+    const { u, tag } = setup(t, { nativeProbe: true });
+    await u.check();
+    assert.equal(u.status().active, clientVersion);
+    assert.equal(u.status().pending, tag);
+    await u.launch(async (entry) => assert.ok(entry));
+    assert.equal(u.status().active, tag);
+  },
+);
 test("signed runtime is deferred to next start, coalesces checks and preserves local files", async (t) => {
   const e = setup(t),
     u = e.u;

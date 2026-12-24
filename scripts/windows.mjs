@@ -60,12 +60,22 @@ function powershell(command, input = "", env = {}) {
   if (result.status !== 0) throw Error("Windows 작업에 실패했습니다.");
   return result.stdout.trim();
 }
+// Module discovery can stall in the isolated worker. Use the inbox module
+// from the running Windows PowerShell installation for both ACLs and DPAPI.
+function securityPowerShell(command, input, env) {
+  return powershell(
+    "Import-Module ($PSHOME + '/Modules/Microsoft.PowerShell.Security/Microsoft.PowerShell.Security.psd1');" +
+      command,
+    input,
+    env,
+  );
+}
 function protect(value) {
   serviceBinding(value);
   return encrypt(value);
 }
 function encrypt(value) {
-  const blob = powershell(
+  const blob = securityPowerShell(
     "$s=ConvertTo-SecureString -AsPlainText -Force -String ([Console]::In.ReadToEnd()); [Console]::Write((ConvertFrom-SecureString -SecureString $s))",
     value,
   );
@@ -76,7 +86,7 @@ function decrypt(path) {
   if (!lstatSync(path).isFile()) throw Error();
   const data = readFileSync(path, "ascii");
   if (!/^[a-f0-9]{200,8192}$/i.test(data)) throw Error();
-  const value = powershell(
+  const value = securityPowerShell(
     '$s=ConvertTo-SecureString -String ([Console]::In.ReadToEnd()); [Console]::Write(([Net.NetworkCredential]::new("",$s)).Password)',
     data,
   );
@@ -195,7 +205,7 @@ function egoExecutable() {
 }
 // Set only the access rules. Set-Acl may request audit privileges on reinstall.
 function restrictDirectory(dir) {
-  powershell(
+  securityPowerShell(
     `$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User
    $acl=Get-Acl -LiteralPath $env:RV_DIR
    $acl.SetAccessRuleProtection($true,$false)
